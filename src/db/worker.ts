@@ -189,6 +189,10 @@ function initSchema() {
   `);
 
   db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_transactions_createdAt ON transactions(createdAt);
+  `);
+
+  db.exec(`
     CREATE TABLE IF NOT EXISTS transaction_items (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       transactionId TEXT NOT NULL,
