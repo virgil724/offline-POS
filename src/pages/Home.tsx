@@ -20,10 +20,7 @@ import { createTransaction } from '../db/transactions';
 import { CartItem } from '../components/CartItem';
 import { ProductCard } from '../components/ProductCard';
 import { BarcodeScanner } from '../components/BarcodeScanner';
-import {
-  canAcceptBarcodeScan,
-  type ScanFeedback,
-} from '../utils/scanner';
+import type { ScanFeedback } from '../utils/scanner';
 import type { Product, Transaction, TransactionItem } from '../types';
 import { generateUUID, formatPrice } from '../utils/barcode';
 import { loadTwPayAccount, generateBankTransferQR } from '../utils/twpay';
@@ -36,7 +33,6 @@ export function Home() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [scanFeedback, setScanFeedback] = useState<ScanFeedback | null>(null);
-  const recentBarcodeScansRef = useRef<Map<string, number>>(new Map());
   const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scanFeedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -146,12 +142,8 @@ export function Home() {
     return () => clearTimeout(timeout);
   }, [searchQuery, searchProducts]);
 
-  // Handle barcode scan (supports continuous scanning with per-barcode 2s cooldown)
+  // Handle barcode scan (per-barcode cooldown is enforced inside BarcodeScanner)
   const handleBarcodeScan = async (barcode: string) => {
-    if (!canAcceptBarcodeScan(recentBarcodeScansRef.current, barcode, Date.now(), 2000)) {
-      return;
-    }
-
     const product = await getProductByBarcode(barcode);
     if (product) {
       const result = useCartStore.getState().addToCart(product);
@@ -195,15 +187,18 @@ export function Home() {
       };
 
       await createTransaction(transaction);
-      await useProductStore.getState().refresh();
       clearCart();
+      await useProductStore.getState().refresh();
       setShowDiscountModal(false);
       setShowCartSheet(false);
       setCustomDiscount('');
       showFeedback('success', '交易完成！', 3000);
       return true;
     } catch (err) {
-      showFeedback('error', '交易失敗，請重試', 3000);
+      // 錯誤留在付款視窗內直到重試或關閉，不自動消失
+      if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
+      setSuccess(null);
+      setError('交易失敗，請重試');
       console.error(err);
       return false;
     } finally {

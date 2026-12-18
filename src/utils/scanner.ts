@@ -6,20 +6,18 @@ export interface ScanFeedback {
 export const DEFAULT_SCAN_COOLDOWN_MS = 2000;
 
 /**
- * Enforces a per-barcode cooldown window so the same barcode does not
- * double-add during continuous scanning while allowing rapid scans of
- * different items.
+ * Per-barcode cooldown for continuous scanning. The camera reports the same
+ * barcode many times per second while it stays in frame, so the window slides
+ * on every detection: a barcode only counts again after it has been out of
+ * view for `cooldownMs`. Different barcodes are accepted back-to-back.
  */
 export function canAcceptBarcodeScan(
-  lastScannedMap: Map<string, number>,
+  lastSeenMap: Map<string, number>,
   barcode: string,
   now: number,
   cooldownMs: number = DEFAULT_SCAN_COOLDOWN_MS
 ): boolean {
-  const lastTime = lastScannedMap.get(barcode);
-  if (lastTime !== undefined && now - lastTime < cooldownMs) {
-    return false;
-  }
-  lastScannedMap.set(barcode, now);
-  return true;
+  const lastSeen = lastSeenMap.get(barcode);
+  lastSeenMap.set(barcode, now);
+  return lastSeen === undefined || now - lastSeen >= cooldownMs;
 }
