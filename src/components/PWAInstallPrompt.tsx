@@ -195,10 +195,12 @@ export function PWAInstallPrompt() {
               </div>
             </div>
             <button
+              type="button"
               onClick={handleIOSShown}
+              aria-label="關閉安裝提示"
               className="flex-shrink-0 p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
             >
-              <X className="w-5 h-5" />
+              <X className="w-5 h-5" aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -239,10 +241,12 @@ export function PWAInstallPrompt() {
               </div>
             </div>
             <button
+              type="button"
               onClick={handleDismiss}
+              aria-label="關閉安裝提示"
               className="flex-shrink-0 p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
             >
-              <X className="w-5 h-5" />
+              <X className="w-5 h-5" aria-hidden="true" />
             </button>
           </div>
         </div>

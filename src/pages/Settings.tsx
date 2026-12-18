@@ -6,7 +6,6 @@ import {
   Upload,
   Database,
   AlertTriangle,
-  Check,
   CreditCard,
 } from 'lucide-react';
 import { exportDb, importDb } from '../db';
@@ -15,6 +14,7 @@ import { loadTwPayAccount, saveTwPayAccount, BANK_NAMES } from '../utils/twpay';
 import { IconButton } from '../components/ui/IconButton';
 import { FormField } from '../components/ui/FormField';
 import { FileUploadButton } from '../components/ui/FileUploadButton';
+import { StatusBanner } from '../components/StatusBanner';
 
 export function Settings() {
   const [exporting, setExporting] = useState(false);
@@ -134,25 +134,21 @@ export function Settings() {
         </div>
       </header>
 
-      <main className="px-4 py-6 max-w-4xl mx-auto space-y-6">
-        {/* Message */}
-        {message && (
-          <div
-            className={`p-4 rounded-lg flex items-center gap-2 ${
-              message.type === 'success'
-                ? 'text-green-700 bg-green-100 dark:bg-green-900/30 dark:text-green-300'
-                : 'text-red-700 bg-red-100 dark:bg-red-900/30 dark:text-red-300'
-            }`}
-          >
-            {message.type === 'success' ? (
-              <Check className="w-5 h-5" />
-            ) : (
-              <AlertTriangle className="w-5 h-5" />
-            )}
-            {message.text}
-          </div>
-        )}
+      <main className="px-4 py-6 max-w-4xl mx-auto">
+        {/* Persistent live-region status messages */}
+        <StatusBanner
+          variant="error"
+          icon="alert-triangle"
+          message={message?.type === 'error' ? message.text : null}
+          className="mb-6 p-4"
+        />
+        <StatusBanner
+          variant="success"
+          message={message?.type === 'success' ? message.text : null}
+          className="mb-6 p-4"
+        />
 
+        <div className="space-y-6">
         {/* Data Management */}
         <section className="bg-white border border-gray-200 rounded-lg shadow-sm dark:bg-gray-800 dark:border-gray-700">
           <div className="p-4 border-b border-gray-200 dark:border-gray-700">
@@ -310,6 +306,7 @@ export function Settings() {
             </p>
           </div>
         </section>
+        </div>
       </main>
     </div>
   );

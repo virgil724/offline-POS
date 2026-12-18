@@ -9,6 +9,7 @@ import { compressImage, getBase64Size, formatFileSize } from '../utils/image';
 import { IconButton } from '../components/ui/IconButton';
 import { FormField } from '../components/ui/FormField';
 import { FileUploadButton } from '../components/ui/FileUploadButton';
+import { StatusBanner } from '../components/StatusBanner';
 
 export function ProductForm() {
   const navigate = useNavigate();
@@ -189,11 +190,7 @@ export function ProductForm() {
       </header>
 
       <main className="px-4 py-6 max-w-2xl mx-auto">
-        {error && (
-          <div className="p-4 mb-4 text-red-700 bg-red-100 rounded-lg dark:bg-red-900/30 dark:text-red-300">
-            {error}
-          </div>
-        )}
+        <StatusBanner variant="error" message={error} className="mb-4 p-4" />
 
         <form onSubmit={handleSubmit} className="space-y-6">
           {/* Image upload */}
