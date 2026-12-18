@@ -4,6 +4,7 @@ import { ArrowLeft, Calendar, Receipt, TrendingUp, Trash2, Edit2, X, Plus, Minus
 import { getTodayTransactions, getTodayStats, getTransactionById, deleteTransaction, updateTransaction } from '../db/transactions';
 import { exportTransactionsToCSV } from '../utils/csv';
 import { getProductByBarcode } from '../db/products';
+import { useProductStore } from '../stores/productStore';
 import type { Transaction, TransactionItem } from '../types';
 import { formatPrice, formatDate } from '../utils/barcode';
 
@@ -77,6 +78,7 @@ export function History() {
 
     try {
       await deleteTransaction(deletingId);
+      await useProductStore.getState().refresh();
       setTransactions((prev) => prev.filter((t) => t.id !== deletingId));
       setShowDeleteConfirm(false);
       setDeletingId(null);
@@ -186,6 +188,7 @@ export function History() {
         items: editItems,
         total,
       });
+      await useProductStore.getState().refresh();
 
       // Update local state
       setTransactions((prev) =>

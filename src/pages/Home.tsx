@@ -39,6 +39,8 @@ export function Home() {
   const recentBarcodeScansRef = useRef<Map<string, number>>(new Map());
   const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scanFeedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const isSubmittingRef = useRef(false);
 
   // Payment modals
   const [showCashModal, setShowCashModal] = useState(false);
@@ -167,8 +169,12 @@ export function Home() {
   };
 
   // Handle checkout
-  const handleCheckout = async () => {
-    if (items.length === 0) return;
+  const handleCheckout = async (): Promise<boolean> => {
+    if (items.length === 0 || isSubmittingRef.current) return false;
+
+    isSubmittingRef.current = true;
+    setIsSubmitting(true);
+    setError(null);
 
     try {
       const transactionItems: TransactionItem[] = items.map((item) => ({
@@ -189,29 +195,38 @@ export function Home() {
       };
 
       await createTransaction(transaction);
-      clearCart();
       await useProductStore.getState().refresh();
+      clearCart();
       setShowDiscountModal(false);
       setShowCartSheet(false);
       setCustomDiscount('');
       showFeedback('success', '交易完成！', 3000);
+      return true;
     } catch (err) {
       showFeedback('error', '交易失敗，請重試', 3000);
       console.error(err);
+      return false;
+    } finally {
+      isSubmittingRef.current = false;
+      setIsSubmitting(false);
     }
   };
 
   // Handle online payment completion
   const handleOnlinePaymentComplete = async () => {
-    await handleCheckout();
-    setShowOnlineModal(false);
-    setQrCodeData(null);
+    if (isSubmittingRef.current) return;
+    const succeeded = await handleCheckout();
+    if (succeeded) {
+      setShowOnlineModal(false);
+      setQrCodeData(null);
+    }
   };
 
   // Handle online payment
   const handleOnlinePayment = async () => {
     const account = loadTwPayAccount();
 
+    setError(null);
     setShowOnlineModal(true);
 
     // If bank account is configured, generate QR code
@@ -231,6 +246,8 @@ export function Home() {
 
   // Handle cash payment completion
   const handleCashPayment = async () => {
+    if (isSubmittingRef.current) return;
+
     const received = parseInt(cashReceived, 10);
     const total = Math.round(getFinalTotal() / 100);
 
@@ -239,9 +256,11 @@ export function Home() {
       return;
     }
 
-    await handleCheckout();
-    setShowCashModal(false);
-    setCashReceived('');
+    const succeeded = await handleCheckout();
+    if (succeeded) {
+      setShowCashModal(false);
+      setCashReceived('');
+    }
   };
 
   // Calculate change
@@ -308,7 +327,10 @@ export function Home() {
       <div className="grid grid-cols-2 gap-3">
         <button
           type="button"
-          onClick={() => setShowCashModal(true)}
+          onClick={() => {
+            setError(null);
+            setShowCashModal(true);
+          }}
           className="flex items-center justify-center gap-2 py-3 text-base font-semibold text-white bg-green-600 rounded-xl hover:bg-green-700 active:scale-95 transition-all"
         >
           <Banknote className="w-5 h-5" />
@@ -641,12 +663,24 @@ export function Home() {
                 onClick={() => {
                   setShowCashModal(false);
                   setCashReceived('');
+                  setError(null);
                 }}
-                className="p-1 text-gray-500 hover:text-gray-700 dark:text-gray-400"
+                disabled={isSubmitting}
+                className="p-1 text-gray-500 hover:text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed dark:text-gray-400"
               >
                 <X className="w-6 h-6" />
               </button>
             </div>
+
+            {error && (
+              <div
+                role="alert"
+                className="p-3 mb-4 text-sm text-red-700 bg-red-100 rounded-lg flex items-center gap-2 dark:bg-red-900/30 dark:text-red-300"
+              >
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+            )}
 
             <div className="mb-6 space-y-4">
               <div className="p-4 bg-blue-50 rounded-lg dark:bg-blue-900/20">
@@ -704,17 +738,19 @@ export function Home() {
                 onClick={() => {
                   setShowCashModal(false);
                   setCashReceived('');
+                  setError(null);
                 }}
-                className="flex-1 px-4 py-3 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300"
+                disabled={isSubmitting}
+                className="flex-1 px-4 py-3 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed dark:bg-gray-700 dark:text-gray-300"
               >
                 取消
               </button>
               <button
                 onClick={handleCashPayment}
-                disabled={!cashReceived || parseInt(cashReceived, 10) < Math.round(getFinalTotal() / 100)}
+                disabled={isSubmitting || !cashReceived || parseInt(cashReceived, 10) < Math.round(getFinalTotal() / 100)}
                 className="flex-1 px-4 py-3 text-white bg-green-600 rounded-lg hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                完成收款
+                {isSubmitting ? '處理中...' : '完成收款'}
               </button>
             </div>
           </div>
@@ -733,12 +769,24 @@ export function Home() {
                 onClick={() => {
                   setShowOnlineModal(false);
                   setQrCodeData(null);
+                  setError(null);
                 }}
-                className="p-1 text-gray-500 hover:text-gray-700 dark:text-gray-400"
+                disabled={isSubmitting}
+                className="p-1 text-gray-500 hover:text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed dark:text-gray-400"
               >
                 <X className="w-6 h-6" />
               </button>
             </div>
+
+            {error && (
+              <div
+                role="alert"
+                className="p-3 mb-4 text-sm text-red-700 bg-red-100 rounded-lg flex items-center gap-2 dark:bg-red-900/30 dark:text-red-300"
+              >
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+            )}
 
             <div className="mb-6 text-center">
               <div className="mb-4">
@@ -784,9 +832,10 @@ export function Home() {
                   </p>
                   <button
                     onClick={handleOnlinePaymentComplete}
-                    className="w-full px-4 py-3 text-white bg-green-600 rounded-lg hover:bg-green-700"
+                    disabled={isSubmitting}
+                    className="w-full px-4 py-3 text-white bg-green-600 rounded-lg hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    確認已收款
+                    {isSubmitting ? '處理中...' : '確認已收款'}
                   </button>
                 </div>
               ) : (
@@ -796,9 +845,10 @@ export function Home() {
                   </p>
                   <button
                     onClick={handleOnlinePaymentComplete}
-                    className="w-full px-4 py-3 text-white bg-green-600 rounded-lg hover:bg-green-700"
+                    disabled={isSubmitting}
+                    className="w-full px-4 py-3 text-white bg-green-600 rounded-lg hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    確認已收款
+                    {isSubmitting ? '處理中...' : '確認已收款'}
                   </button>
                 </div>
               )}
@@ -808,8 +858,10 @@ export function Home() {
               onClick={() => {
                 setShowOnlineModal(false);
                 setQrCodeData(null);
+                setError(null);
               }}
-              className="w-full px-4 py-2 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300"
+              disabled={isSubmitting}
+              className="w-full px-4 py-2 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed dark:bg-gray-700 dark:text-gray-300"
             >
               取消
             </button>

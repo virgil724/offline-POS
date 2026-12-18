@@ -76,9 +76,9 @@ export function isDatabaseInitialized(): boolean {
 }
 
 // Execute SQL
-export function exec(options: { sql: string; bind?: any[] }): void {
+export async function exec(options: { sql: string; bind?: any[] }): Promise<void> {
   if (!worker) throw new Error('Database not initialized');
-  sendMessage('exec', options);
+  await sendMessage('exec', options);
 }
 
 // Select multiple rows as objects
@@ -129,7 +129,7 @@ export function getDatabase(): any {
   }
   // Return a proxy object that matches the Database interface
   return {
-    exec: (options: { sql: string; bind?: any[] }) => exec(options),
+    exec: (options: { sql: string; bind?: any[] }): Promise<void> => exec(options),
     selectObjects: (sql: string, bind?: any[]) => selectObjects(sql, bind),
     selectObject: (sql: string, bind?: any[]) => selectObject(sql, bind),
     selectValue: (sql: string, bind?: any[]) => selectValue(sql, bind),
