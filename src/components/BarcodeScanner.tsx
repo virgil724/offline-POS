@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { BrowserMultiFormatReader, NotFoundException } from '@zxing/library';
-import { X, Camera } from 'lucide-react';
+import { Camera } from 'lucide-react';
+import { Modal } from './Modal';
+import { StatusBanner } from './StatusBanner';
 
 interface BarcodeScannerProps {
   onScan: (barcode: string) => void;
@@ -23,32 +25,37 @@ export function BarcodeScanner({ onScan, onClose }: BarcodeScannerProps) {
     callbacksRef.current = { onScan, onClose };
   }, [onScan, onClose]);
 
+  const stopCamera = useCallback(() => {
+    if (codeReaderRef.current) {
+      try {
+        codeReaderRef.current.reset();
+      } catch {
+        // 忽略重置時的錯誤
+      }
+    }
+
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach(track => {
+        track.stop();
+        track.enabled = false;
+      });
+      streamRef.current = null;
+    }
+
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+  }, []);
+
+  const handleClose = useCallback(() => {
+    stopCamera();
+    callbacksRef.current.onClose();
+  }, [stopCamera]);
+
   useEffect(() => {
     let isMounted = true;
     const codeReader = new BrowserMultiFormatReader();
     codeReaderRef.current = codeReader;
-
-    const stopCamera = () => {
-      if (codeReaderRef.current) {
-        try {
-          codeReaderRef.current.reset();
-        } catch (e) {
-          // 忽略重置時的錯誤
-        }
-      }
-
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach(track => {
-          track.stop();
-          track.enabled = false;
-        });
-        streamRef.current = null;
-      }
-
-      if (videoRef.current) {
-        videoRef.current.srcObject = null;
-      }
-    };
 
     const startScanning = async () => {
       try {
@@ -133,64 +140,60 @@ export function BarcodeScanner({ onScan, onClose }: BarcodeScannerProps) {
       stopCamera();
       codeReaderRef.current = null;
     };
-    // 依賴陣列留空，確保只在 mount 時執行一次
-  }, []);
+    // 依賴陣列僅包含穩定的 stopCamera，確保只在 mount 時執行一次
+  }, [stopCamera]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-90 pt-[max(env(safe-area-inset-top),24px)]">
-      <div className="relative w-full max-w-md p-4">
-        {/* Header */}
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2 text-white">
-            <Camera className="w-5 h-5" />
-            <span className="text-lg font-medium">掃描條碼</span>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-2 text-white rounded-full hover:bg-white/20 transition-colors"
-          >
-            <X className="w-6 h-6" />
-          </button>
-        </div>
+    <Modal
+      isOpen
+      onClose={handleClose}
+      variant="dark"
+      maxWidthClassName="max-w-md"
+      title={
+        <>
+          <Camera className="w-5 h-5" aria-hidden="true" />
+          <span>掃描條碼</span>
+        </>
+      }
+    >
+      {/* Video feed */}
+      <div className="relative overflow-hidden rounded-lg bg-gray-900 shadow-2xl ring-1 ring-white/10" style={{ minHeight: '300px' }}>
+        <video
+          ref={videoRef}
+          className="w-full h-full object-cover"
+          muted
+          playsInline
+        />
 
-        {/* Video feed */}
-        <div className="relative overflow-hidden rounded-lg bg-gray-900 shadow-2xl ring-1 ring-white/10" style={{ minHeight: '300px' }}>
-          <video
-            ref={videoRef}
-            className="w-full h-full object-cover"
-            muted
-            playsInline
-          />
+        {/* Scan overlay */}
+        <div className="absolute inset-0 pointer-events-none">
+          {/* 掃描框框 (置中) */}
+          <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-64 h-64 border-2 border-white/30 rounded-lg">
+            <div className="absolute top-0 left-0 w-4 h-4 border-l-4 border-t-4 border-green-500 -ml-0.5 -mt-0.5 rounded-tl-sm" />
+            <div className="absolute top-0 right-0 w-4 h-4 border-r-4 border-t-4 border-green-500 -mr-0.5 -mt-0.5 rounded-tr-sm" />
+            <div className="absolute bottom-0 left-0 w-4 h-4 border-l-4 border-b-4 border-green-500 -ml-0.5 -mb-0.5 rounded-bl-sm" />
+            <div className="absolute bottom-0 right-0 w-4 h-4 border-r-4 border-b-4 border-green-500 -mr-0.5 -mb-0.5 rounded-br-sm" />
 
-          {/* Scan overlay */}
-          <div className="absolute inset-0 pointer-events-none">
-            {/* 掃描框框 (置中) */}
-            <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-64 h-64 border-2 border-white/30 rounded-lg">
-              <div className="absolute top-0 left-0 w-4 h-4 border-l-4 border-t-4 border-green-500 -ml-0.5 -mt-0.5 rounded-tl-sm" />
-              <div className="absolute top-0 right-0 w-4 h-4 border-r-4 border-t-4 border-green-500 -mr-0.5 -mt-0.5 rounded-tr-sm" />
-              <div className="absolute bottom-0 left-0 w-4 h-4 border-l-4 border-b-4 border-green-500 -ml-0.5 -mb-0.5 rounded-bl-sm" />
-              <div className="absolute bottom-0 right-0 w-4 h-4 border-r-4 border-b-4 border-green-500 -mr-0.5 -mb-0.5 rounded-br-sm" />
-
-              {/* 動畫掃描線 */}
-              {isScanning && (
-                <div className="absolute left-2 right-2 h-0.5 bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.8)] animate-scan" />
-              )}
-            </div>
+            {/* 動畫掃描線 */}
+            {isScanning && (
+              <div className="absolute left-2 right-2 h-0.5 bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.8)] animate-scan" />
+            )}
           </div>
         </div>
-
-        {/* Error message */}
-        {error && (
-          <div className="p-4 mt-4 text-sm text-red-200 bg-red-900/50 border border-red-700 rounded-lg flex items-center justify-center">
-            {error}
-          </div>
-        )}
-
-        {/* Instructions */}
-        <p className="mt-4 text-center text-gray-300 text-sm">
-          將條碼置於框線內即可自動辨識
-        </p>
       </div>
-    </div>
+
+      {/* Error message */}
+      <StatusBanner
+        variant="error"
+        message={error}
+        dark
+        className="mt-4"
+      />
+
+      {/* Instructions */}
+      <p className="mt-4 text-center text-gray-300 text-sm">
+        將條碼置於框線內即可自動辨識
+      </p>
+    </Modal>
   );
 }

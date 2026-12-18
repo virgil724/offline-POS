@@ -6,6 +6,7 @@ import { barcodeExists } from '../db/products';
 import type { Product } from '../types';
 import { generateUUID, generateBarcode, formatPrice, parsePrice } from '../utils/barcode';
 import { compressImage, getBase64Size, formatFileSize } from '../utils/image';
+import { StatusBanner } from '../components/StatusBanner';
 
 export function ProductForm() {
   const navigate = useNavigate();
@@ -186,11 +187,7 @@ export function ProductForm() {
       </header>
 
       <main className="px-4 py-6 max-w-2xl mx-auto">
-        {error && (
-          <div className="p-4 mb-4 text-red-700 bg-red-100 rounded-lg dark:bg-red-900/30 dark:text-red-300">
-            {error}
-          </div>
-        )}
+        <StatusBanner variant="error" message={error} className="mb-4 p-4" />
 
         <form onSubmit={handleSubmit} className="space-y-6">
           {/* Image upload */}
