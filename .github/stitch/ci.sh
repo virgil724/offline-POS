@@ -3,7 +3,8 @@
 #   ci.sh setup  install dependencies so Claude can build and test
 #   ci.sh check  the merge gate; exit 0 = pass. Writes $RUNNER_TEMP/stitch-ci.md
 # Gate: `npm run build` (tsc -b + vite build) passes, and ESLint reports no more
-# errors than on main (main itself is not lint-clean yet).
+# errors than on main (main itself is not lint-clean yet), and `npm test` (Vitest) passes
+# if package.json has a test script.
 set -uo pipefail
 out="${RUNNER_TEMP:-/tmp}/stitch-ci.md"
 
@@ -15,6 +16,10 @@ check)
   log="${RUNNER_TEMP:-/tmp}/stitch-build.log"
   npm run build >"$log" 2>&1
   build_rc=$?
+  tlog="${RUNNER_TEMP:-/tmp}/stitch-test.log"
+  has_test=$(node -p "Boolean(require('./package.json').scripts?.test)")
+  test_rc=0
+  [ "$has_test" = true ] && { CI=true npm test >"$tlog" 2>&1; test_rc=$?; }
 
   lint_count() { # dir -> number of ESLint errors
     (cd "$1" && npx eslint . -f json -o "$2" >/dev/null 2>&1) || true
@@ -32,6 +37,13 @@ check)
   {
     echo "### Gate: offline-POS"
     if [ "$build_rc" = 0 ]; then echo "- build: pass"; else echo "- build: **FAIL**"; rc=1; fi
+    if [ "$has_test" != true ]; then
+      echo "- tests: none (no test script)"
+    elif [ "$test_rc" = 0 ]; then
+      echo "- tests (vitest): pass ($(sed 's/\x1b\[[0-9;]*m//g' "$tlog" | grep -Eo 'Tests +[0-9]+ passed' | tail -1))"
+    else
+      echo "- tests (vitest): **FAIL**"; echo; echo '```'; tail -60 "$tlog"; echo '```'; rc=1
+    fi
     if [ "$head_err" -le "$base_err" ]; then
       echo "- eslint errors: $head_err (main: $base_err): pass"
     else
