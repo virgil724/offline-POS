@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
 import {
   ArrowLeft,
   Settings as SettingsIcon,
@@ -13,6 +12,9 @@ import {
 import { exportDb, importDb } from '../db';
 import type { TwPayAccount } from '../utils/twpay';
 import { loadTwPayAccount, saveTwPayAccount, BANK_NAMES } from '../utils/twpay';
+import { IconButton } from '../components/ui/IconButton';
+import { FormField } from '../components/ui/FormField';
+import { FileUploadButton } from '../components/ui/FileUploadButton';
 
 export function Settings() {
   const [exporting, setExporting] = useState(false);
@@ -119,12 +121,12 @@ export function Settings() {
       {/* Header */}
       <header className="sticky top-0 z-10 bg-white border-b border-gray-200 shadow-sm dark:bg-gray-800 dark:border-gray-700">
         <div className="flex items-center gap-3 px-4 py-3 max-w-4xl mx-auto">
-          <Link
+          <IconButton
             to="/"
+            label="返回銷售開單"
             className="p-2 -ml-2 text-gray-600 hover:bg-gray-100 rounded-full dark:text-gray-400 dark:hover:bg-gray-700"
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </Link>
+            icon={<ArrowLeft className="w-5 h-5" />}
+          />
           <div className="flex items-center gap-2">
             <SettingsIcon className="w-6 h-6 text-blue-600" />
             <h1 className="text-xl font-bold text-gray-900 dark:text-white">設定</h1>
@@ -183,17 +185,14 @@ export function Settings() {
                 <h3 className="font-medium text-gray-900 dark:text-white">匯入資料</h3>
                 <p className="text-sm text-gray-500">從備份檔案恢復資料</p>
               </div>
-              <label className="flex items-center gap-2 px-4 py-2 text-white bg-green-600 rounded-lg hover:bg-green-700 cursor-pointer disabled:opacity-50">
-                <Upload className="w-4 h-4" />
-                <span>{importing ? '匯入中...' : '匯入'}</span>
-                <input
-                  type="file"
-                  accept=".db"
-                  onChange={handleImport}
-                  disabled={importing}
-                  className="hidden"
-                />
-              </label>
+              <FileUploadButton
+                label={importing ? '匯入中...' : '匯入'}
+                icon={<Upload className="w-4 h-4" />}
+                accept=".db"
+                onChange={handleImport}
+                disabled={importing}
+                className="px-4 py-2 text-white bg-green-600 rounded-lg hover:bg-green-700"
+              />
             </div>
           </div>
         </section>
@@ -213,70 +212,62 @@ export function Settings() {
             </p>
 
             {/* Bank Code */}
-            <div>
-              <label className="block mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">
-                銀行代碼
-              </label>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={twPayAccount.bankCode}
-                  onChange={(e) =>
-                    setTwPayAccount((prev) => ({
-                      ...prev,
-                      bankCode: e.target.value.replace(/\D/g, '').slice(0, 3),
-                    }))
-                  }
-                  placeholder="例如：013"
-                  maxLength={3}
-                  className="w-24 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-800 dark:border-gray-700 dark:text-white"
-                />
-                <div className="flex items-center px-3 text-sm text-gray-600 dark:text-gray-400">
-                  {BANK_NAMES[twPayAccount.bankCode] || '請輸入銀行代碼'}
+            <FormField
+              label="銀行代碼"
+              helpText="請輸入 3 位數銀行代碼（如：013 為國泰世華）"
+            >
+              {(inputProps) => (
+                <div className="flex gap-2">
+                  <input
+                    {...inputProps}
+                    type="text"
+                    value={twPayAccount.bankCode}
+                    onChange={(e) =>
+                      setTwPayAccount((prev) => ({
+                        ...prev,
+                        bankCode: e.target.value.replace(/\D/g, '').slice(0, 3),
+                      }))
+                    }
+                    placeholder="例如：013"
+                    maxLength={3}
+                    className="w-24 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-800 dark:border-gray-700 dark:text-white"
+                  />
+                  <div className="flex items-center px-3 text-sm text-gray-600 dark:text-gray-400">
+                    {BANK_NAMES[twPayAccount.bankCode] || '請輸入銀行代碼'}
+                  </div>
                 </div>
-              </div>
-              <p className="mt-1 text-xs text-gray-500">
-                請輸入 3 位數銀行代碼（如：013 為國泰世華）
-              </p>
-            </div>
+              )}
+            </FormField>
 
             {/* Account Number */}
-            <div>
-              <label className="block mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">
-                銀行帳號
-              </label>
-              <input
-                type="text"
-                value={twPayAccount.accountNumber}
-                onChange={(e) =>
-                  setTwPayAccount((prev) => ({
-                    ...prev,
-                    accountNumber: e.target.value,
-                  }))
-                }
-                placeholder="請輸入銀行帳號"
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-800 dark:border-gray-700 dark:text-white"
-              />
-            </div>
+            <FormField
+              label="銀行帳號"
+              type="text"
+              value={twPayAccount.accountNumber}
+              onChange={(e) =>
+                setTwPayAccount((prev) => ({
+                  ...prev,
+                  accountNumber: e.target.value,
+                }))
+              }
+              placeholder="請輸入銀行帳號"
+              inputClassName="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-800 dark:border-gray-700 dark:text-white"
+            />
 
             {/* Account Name */}
-            <div>
-              <label className="block mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">
-                戶名
-              </label>
-              <input
-                type="text"
-                value={twPayAccount.accountName}
-                onChange={(e) =>
-                  setTwPayAccount((prev) => ({
-                    ...prev,
-                    accountName: e.target.value,
-                  }))
-                }
-                placeholder="請輸入帳戶名稱"
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-800 dark:border-gray-700 dark:text-white"
-              />
-            </div>
+            <FormField
+              label="戶名"
+              type="text"
+              value={twPayAccount.accountName}
+              onChange={(e) =>
+                setTwPayAccount((prev) => ({
+                  ...prev,
+                  accountName: e.target.value,
+                }))
+              }
+              placeholder="請輸入帳戶名稱"
+              inputClassName="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-800 dark:border-gray-700 dark:text-white"
+            />
 
             {/* Save Button */}
             <button

@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { ArrowLeft, Calendar, Receipt, TrendingUp, Trash2, Edit2, X, Plus, Minus, AlertCircle, Check, Download } from 'lucide-react';
 import { getTodayTransactions, getTodayStats, getTransactionById, deleteTransaction, updateTransaction } from '../db/transactions';
 import { exportTransactionsToCSV } from '../utils/csv';
@@ -7,6 +6,8 @@ import { getProductByBarcode } from '../db/products';
 import { useProductStore } from '../stores/productStore';
 import type { Transaction, TransactionItem } from '../types';
 import { formatPrice, formatDate } from '../utils/barcode';
+import { IconButton } from '../components/ui/IconButton';
+import { FormField } from '../components/ui/FormField';
 
 interface TransactionWithItems extends Transaction {
   items?: TransactionItem[];
@@ -251,12 +252,12 @@ export function History() {
       {/* Header */}
       <header className="sticky top-0 z-10 bg-white border-b border-gray-200 shadow-sm dark:bg-gray-800 dark:border-gray-700">
         <div className="flex items-center gap-3 px-4 py-3 max-w-4xl mx-auto">
-          <Link
+          <IconButton
             to="/"
+            label="返回銷售開單"
             className="p-2 -ml-2 text-gray-600 hover:bg-gray-100 rounded-full dark:text-gray-400 dark:hover:bg-gray-700"
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </Link>
+            icon={<ArrowLeft className="w-5 h-5" />}
+          />
           <div className="flex items-center gap-2">
             <Receipt className="w-6 h-6 text-blue-600" />
             <h1 className="text-xl font-bold text-gray-900 dark:text-white">
@@ -328,13 +329,19 @@ export function History() {
               今日暫無交易記錄
             </div>
           ) : (
-            transactions.map((transaction) => (
+            transactions.map((transaction) => {
+              const isExpanded = expandedId === transaction.id;
+              const detailsId = `transaction-details-${transaction.id}`;
+              return (
               <div
                 key={transaction.id}
                 className="bg-white border border-gray-200 rounded-lg shadow-sm dark:bg-gray-800 dark:border-gray-700 overflow-hidden"
               >
-                <div
-                  className="p-4 cursor-pointer"
+                <button
+                  type="button"
+                  aria-expanded={isExpanded}
+                  aria-controls={detailsId}
+                  className="w-full p-4 text-left cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500"
                   onClick={() => toggleExpand(transaction.id)}
                 >
                   <div className="flex items-center justify-between">
@@ -355,11 +362,11 @@ export function History() {
                       </p>
                     </div>
                   </div>
-                </div>
+                </button>
 
                 {/* Expanded details */}
-                {expandedId === transaction.id && transaction.items && (
-                  <div className="border-t border-gray-200 dark:border-gray-700">
+                {isExpanded && transaction.items && (
+                  <div id={detailsId} className="border-t border-gray-200 dark:border-gray-700">
                     <div className="p-4 bg-gray-50 dark:bg-gray-900">
                       <h4 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                         商品明細
@@ -421,7 +428,8 @@ export function History() {
                   </div>
                 )}
               </div>
-            ))
+              );
+            })
           )}
         </div>
       </main>
@@ -465,7 +473,8 @@ export function History() {
               <h2 className="text-xl font-bold text-gray-900 dark:text-white">
                 修改訂單
               </h2>
-              <button
+              <IconButton
+                label="關閉修改訂單視窗"
                 onClick={() => {
                   setShowEditModal(false);
                   setEditingTransaction(null);
@@ -473,37 +482,36 @@ export function History() {
                   setNewBarcode('');
                 }}
                 className="p-1 text-gray-500 hover:text-gray-700 dark:text-gray-400"
-              >
-                <X className="w-6 h-6" />
-              </button>
+                icon={<X className="w-6 h-6" />}
+              />
             </div>
 
             {/* Add item by barcode */}
-            <div className="mb-4">
-              <label className="block mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">
-                掃描條碼新增商品
-              </label>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={newBarcode}
-                  onChange={(e) => setNewBarcode(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      addItemByBarcode();
-                    }
-                  }}
-                  placeholder="輸入條碼..."
-                  className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-800 dark:border-gray-700 dark:text-white"
-                />
-                <button
-                  onClick={addItemByBarcode}
-                  className="px-4 py-2 text-white bg-blue-600 rounded-lg hover:bg-blue-700"
-                >
-                  <Plus className="w-5 h-5" />
-                </button>
-              </div>
-            </div>
+            <FormField label="掃描條碼新增商品" className="mb-4">
+              {(inputProps) => (
+                <div className="flex gap-2">
+                  <input
+                    {...inputProps}
+                    type="text"
+                    value={newBarcode}
+                    onChange={(e) => setNewBarcode(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        addItemByBarcode();
+                      }
+                    }}
+                    placeholder="輸入條碼..."
+                    className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-800 dark:border-gray-700 dark:text-white"
+                  />
+                  <IconButton
+                    label="加入條碼商品"
+                    onClick={addItemByBarcode}
+                    className="px-4 py-2 text-white bg-blue-600 rounded-lg hover:bg-blue-700"
+                    icon={<Plus className="w-5 h-5" />}
+                  />
+                </div>
+              )}
+            </FormField>
 
             {/* Items list */}
             <div className="mb-4">
@@ -530,21 +538,21 @@ export function History() {
                         </p>
                       </div>
                       <div className="flex items-center gap-2">
-                        <button
+                        <IconButton
+                          label={`減少 ${item.name} 數量`}
                           onClick={() => updateEditItemQuantity(index, -1)}
                           className="p-1 text-gray-600 bg-gray-200 rounded hover:bg-gray-300 dark:bg-gray-700 dark:text-gray-400"
-                        >
-                          <Minus className="w-4 h-4" />
-                        </button>
+                          icon={<Minus className="w-4 h-4" />}
+                        />
                         <span className="w-8 text-center text-sm font-medium">
                           {item.quantity}
                         </span>
-                        <button
+                        <IconButton
+                          label={`增加 ${item.name} 數量`}
                           onClick={() => updateEditItemQuantity(index, 1)}
                           className="p-1 text-gray-600 bg-gray-200 rounded hover:bg-gray-300 dark:bg-gray-700 dark:text-gray-400"
-                        >
-                          <Plus className="w-4 h-4" />
-                        </button>
+                          icon={<Plus className="w-4 h-4" />}
+                        />
                       </div>
                       <div className="ml-4 text-right">
                         <p className="text-sm font-medium text-gray-900 dark:text-white">

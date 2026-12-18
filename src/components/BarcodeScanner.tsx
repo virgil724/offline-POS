@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { BrowserMultiFormatReader, NotFoundException } from '@zxing/library';
 import { X, Camera } from 'lucide-react';
+import { IconButton } from './ui/IconButton';
 
 interface BarcodeScannerProps {
   onScan: (barcode: string) => void;
@@ -145,12 +146,12 @@ export function BarcodeScanner({ onScan, onClose }: BarcodeScannerProps) {
             <Camera className="w-5 h-5" />
             <span className="text-lg font-medium">掃描條碼</span>
           </div>
-          <button
+          <IconButton
+            label="關閉條碼掃描器"
             onClick={onClose}
             className="p-2 text-white rounded-full hover:bg-white/20 transition-colors"
-          >
-            <X className="w-6 h-6" />
-          </button>
+            icon={<X className="w-6 h-6" />}
+          />
         </div>
 
         {/* Video feed */}

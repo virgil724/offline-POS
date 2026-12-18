@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import {
   Package,
   History,
@@ -20,6 +19,8 @@ import { createTransaction } from '../db/transactions';
 import { CartItem } from '../components/CartItem';
 import { ProductCard } from '../components/ProductCard';
 import { BarcodeScanner } from '../components/BarcodeScanner';
+import { IconButton } from '../components/ui/IconButton';
+import { FormField } from '../components/ui/FormField';
 import type { Transaction, TransactionItem } from '../types';
 import { generateUUID, formatPrice } from '../utils/barcode';
 import { loadTwPayAccount, generateBankTransferQR } from '../utils/twpay';
@@ -231,27 +232,24 @@ export function Home() {
             </h1>
           </div>
           <div className="flex items-center gap-2">
-            <Link
+            <IconButton
               to="/products"
+              label="商品管理"
               className="p-2 text-gray-600 hover:bg-gray-100 rounded-full dark:text-gray-400 dark:hover:bg-gray-700"
-              title="商品管理"
-            >
-              <Package className="w-5 h-5" />
-            </Link>
-            <Link
+              icon={<Package className="w-5 h-5" />}
+            />
+            <IconButton
               to="/history"
+              label="交易記錄"
               className="p-2 text-gray-600 hover:bg-gray-100 rounded-full dark:text-gray-400 dark:hover:bg-gray-700"
-              title="交易記錄"
-            >
-              <History className="w-5 h-5" />
-            </Link>
-            <Link
+              icon={<History className="w-5 h-5" />}
+            />
+            <IconButton
               to="/settings"
+              label="設定"
               className="p-2 text-gray-600 hover:bg-gray-100 rounded-full dark:text-gray-400 dark:hover:bg-gray-700"
-              title="設定"
-            >
-              <Settings className="w-5 h-5" />
-            </Link>
+              icon={<Settings className="w-5 h-5" />}
+            />
           </div>
         </div>
       </header>
@@ -273,23 +271,29 @@ export function Home() {
 
         {/* Search bar */}
         <div className="flex gap-2 mb-4">
-          <div className="relative flex-grow">
-            <Search className="absolute left-3 top-2.5 w-5 h-5 text-gray-400" />
-            <input
-              type="text"
-              placeholder="搜尋商品名稱..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full px-4 py-2 pl-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-800 dark:border-gray-700 dark:text-white"
-            />
-          </div>
-          <button
+          <FormField label="搜尋商品名稱" hideLabel className="relative flex-grow">
+            {(inputProps) => (
+              <>
+                <Search className="absolute left-3 top-2.5 w-5 h-5 text-gray-400" aria-hidden="true" />
+                <input
+                  {...inputProps}
+                  type="text"
+                  placeholder="搜尋商品名稱..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full px-4 py-2 pl-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-800 dark:border-gray-700 dark:text-white"
+                />
+              </>
+            )}
+          </FormField>
+          <IconButton
+            label="掃描條碼"
             onClick={() => setShowScanner(true)}
             className="flex items-center gap-1 px-4 py-2 text-white bg-blue-600 rounded-lg hover:bg-blue-700"
+            icon={<Camera className="w-5 h-5" />}
           >
-            <Camera className="w-5 h-5" />
             <span className="hidden sm:inline">掃描</span>
-          </button>
+          </IconButton>
         </div>
 
         {/* Two column layout */}
@@ -464,7 +468,8 @@ export function Home() {
               <h2 className="text-xl font-bold text-gray-900 dark:text-white">
                 現金交易
               </h2>
-              <button
+              <IconButton
+                label="關閉現金交易視窗"
                 onClick={() => {
                   setShowCashModal(false);
                   setCashReceived('');
@@ -472,9 +477,8 @@ export function Home() {
                 }}
                 disabled={isSubmitting}
                 className="p-1 text-gray-500 hover:text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed dark:text-gray-400"
-              >
-                <X className="w-6 h-6" />
-              </button>
+                icon={<X className="w-6 h-6" />}
+              />
             </div>
 
             {error && (
@@ -510,21 +514,17 @@ export function Home() {
                 </div>
               </div>
 
-              <div>
-                <label className="block mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">
-                  實收金額
-                </label>
-                <input
-                  type="number"
-                  value={cashReceived}
-                  onChange={(e) => setCashReceived(e.target.value)}
-                  placeholder="輸入收款金額"
-                  min="0"
-                  step="1"
-                  className="w-full px-4 py-3 text-xl border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 dark:bg-gray-800 dark:border-gray-700 dark:text-white"
-                  autoFocus
-                />
-              </div>
+              <FormField
+                label="實收金額"
+                type="number"
+                value={cashReceived}
+                onChange={(e) => setCashReceived(e.target.value)}
+                placeholder="輸入收款金額"
+                min="0"
+                step="1"
+                inputClassName="w-full px-4 py-3 text-xl border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 dark:bg-gray-800 dark:border-gray-700 dark:text-white"
+                autoFocus
+              />
 
               {cashReceived && parseInt(cashReceived, 10) > 0 && (
                 <div className="p-4 bg-green-50 rounded-lg dark:bg-green-900/20">
@@ -570,7 +570,8 @@ export function Home() {
               <h2 className="text-xl font-bold text-gray-900 dark:text-white">
                 線上支付
               </h2>
-              <button
+              <IconButton
+                label="關閉線上支付視窗"
                 onClick={() => {
                   setShowOnlineModal(false);
                   setQrCodeData(null);
@@ -578,9 +579,8 @@ export function Home() {
                 }}
                 disabled={isSubmitting}
                 className="p-1 text-gray-500 hover:text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed dark:text-gray-400"
-              >
-                <X className="w-6 h-6" />
-              </button>
+                icon={<X className="w-6 h-6" />}
+              />
             </div>
 
             {error && (
@@ -682,15 +682,15 @@ export function Home() {
               <h2 className="text-xl font-bold text-gray-900 dark:text-white">
                 選擇折扣
               </h2>
-              <button
+              <IconButton
+                label="關閉折扣視窗"
                 onClick={() => {
                   setShowDiscountModal(false);
                   setCustomDiscount('');
                 }}
                 className="p-1 text-gray-500 hover:text-gray-700 dark:text-gray-400"
-              >
-                <X className="w-6 h-6" />
-              </button>
+                icon={<X className="w-6 h-6" />}
+              />
             </div>
 
             {/* Current total */}
@@ -743,51 +743,55 @@ export function Home() {
             </div>
 
             {/* Custom discount input */}
-            <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
-              <label className="block mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">
-                自訂折扣
-              </label>
-              <div className="flex gap-2">
-                <div className="relative flex-1">
-                  <input
-                    type="number"
-                    value={customDiscount}
-                    onChange={(e) => setCustomDiscount(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        const percent = parseInt(customDiscount, 10);
-                        if (!isNaN(percent) && percent >= 1 && percent <= 99) {
-                          applyPercentDiscount(percent);
-                          setShowDiscountModal(false);
-                          setCustomDiscount('');
+            <FormField
+              label="自訂折扣"
+              helpText="輸入 1-99 的數字，如 88 表示 88 折"
+              className="border-t border-gray-200 dark:border-gray-700 pt-4"
+            >
+              {(inputProps) => (
+                <div className="flex gap-2">
+                  <div className="relative flex-1">
+                    <input
+                      {...inputProps}
+                      type="number"
+                      value={customDiscount}
+                      onChange={(e) => setCustomDiscount(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          const percent = parseInt(customDiscount, 10);
+                          if (!isNaN(percent) && percent >= 1 && percent <= 99) {
+                            applyPercentDiscount(percent);
+                            setShowDiscountModal(false);
+                            setCustomDiscount('');
+                          }
                         }
+                      }}
+                      placeholder="輸入如 88"
+                      min="1"
+                      max="99"
+                      className="w-full px-4 py-2.5 text-lg border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 dark:bg-gray-800 dark:border-gray-700 dark:text-white"
+                      autoFocus
+                    />
+                    <span className="absolute right-3 top-3 text-gray-500" aria-hidden="true">折</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const percent = parseInt(customDiscount, 10);
+                      if (!isNaN(percent) && percent >= 1 && percent <= 99) {
+                        applyPercentDiscount(percent);
+                        setShowDiscountModal(false);
+                        setCustomDiscount('');
                       }
                     }}
-                    placeholder="輸入如 88"
-                    min="1"
-                    max="99"
-                    className="w-full px-4 py-2.5 text-lg border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 dark:bg-gray-800 dark:border-gray-700 dark:text-white"
-                    autoFocus
-                  />
-                  <span className="absolute right-3 top-3 text-gray-500">折</span>
+                    disabled={!customDiscount || parseInt(customDiscount, 10) < 1 || parseInt(customDiscount, 10) > 99}
+                    className="px-4 py-2.5 text-white bg-purple-600 rounded-lg hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    套用
+                  </button>
                 </div>
-                <button
-                  onClick={() => {
-                    const percent = parseInt(customDiscount, 10);
-                    if (!isNaN(percent) && percent >= 1 && percent <= 99) {
-                      applyPercentDiscount(percent);
-                      setShowDiscountModal(false);
-                      setCustomDiscount('');
-                    }
-                  }}
-                  disabled={!customDiscount || parseInt(customDiscount, 10) < 1 || parseInt(customDiscount, 10) > 99}
-                  className="px-4 py-2.5 text-white bg-purple-600 rounded-lg hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  套用
-                </button>
-              </div>
-              <p className="mt-1 text-xs text-gray-500">輸入 1-99 的數字，如 88 表示 88 折</p>
-            </div>
+              )}
+            </FormField>
 
             <button
               onClick={() => {
