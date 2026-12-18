@@ -1,6 +1,7 @@
 import { Minus, Plus, Trash2 } from 'lucide-react';
 import type { CartItem as CartItemType } from '../types';
 import { formatPrice } from '../utils/barcode';
+import { IconButton } from './ui/IconButton';
 
 interface CartItemProps {
   item: CartItemType;
@@ -26,24 +27,24 @@ export function CartItem({ item, onUpdateQuantity, onRemove }: CartItemProps) {
 
       {/* Quantity controls */}
       <div className="flex items-center gap-2">
-        <button
+        <IconButton
+          label={`減少 ${product.name} 數量`}
           onClick={() => onUpdateQuantity(product.id, quantity - 1)}
           className="p-1 text-gray-600 bg-gray-100 rounded-md hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300"
-        >
-          <Minus className="w-4 h-4" />
-        </button>
+          icon={<Minus className="w-4 h-4" />}
+        />
 
         <span className="w-8 text-center font-medium">
           {quantity}
         </span>
 
-        <button
+        <IconButton
+          label={`增加 ${product.name} 數量`}
           onClick={() => onUpdateQuantity(product.id, quantity + 1)}
           disabled={quantity >= product.stock}
           className="p-1 text-gray-600 bg-gray-100 rounded-md hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed dark:bg-gray-700 dark:text-gray-300"
-        >
-          <Plus className="w-4 h-4" />
-        </button>
+          icon={<Plus className="w-4 h-4" />}
+        />
       </div>
 
       {/* Subtotal */}
@@ -54,12 +55,12 @@ export function CartItem({ item, onUpdateQuantity, onRemove }: CartItemProps) {
       </div>
 
       {/* Remove button */}
-      <button
+      <IconButton
+        label={`從購物車移除 ${product.name}`}
         onClick={() => onRemove(product.id)}
         className="p-2 text-red-500 hover:bg-red-50 rounded-md dark:hover:bg-red-900/20"
-      >
-        <Trash2 className="w-4 h-4" />
-      </button>
+        icon={<Trash2 className="w-4 h-4" />}
+      />
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { useProductStore } from '../stores/productStore';
 import JsBarcode from 'jsbarcode';
 import QRCode from 'qrcode';
 import type { Product } from '../types';
+import { IconButton } from '../components/ui/IconButton';
 
 interface ProductWithCode extends Product {
   selected: boolean;
@@ -104,12 +105,12 @@ export function BarcodeExport() {
       <header className="sticky top-0 z-10 bg-white border-b border-gray-200 shadow-sm dark:bg-gray-800 dark:border-gray-700 print:hidden">
         <div className="flex items-center justify-between px-4 py-3 max-w-4xl mx-auto">
           <div className="flex items-center gap-3">
-            <button
+            <IconButton
+              label="返回商品管理"
               onClick={() => navigate('/products')}
               className="p-2 -ml-2 text-gray-600 hover:bg-gray-100 rounded-full dark:text-gray-400 dark:hover:bg-gray-700"
-            >
-              <ArrowLeft className="w-5 h-5" />
-            </button>
+              icon={<ArrowLeft className="w-5 h-5" />}
+            />
             <h1 className="text-xl font-bold text-gray-900 dark:text-white">
               批次條碼匯出
             </h1>
@@ -133,6 +134,8 @@ export function BarcodeExport() {
           {/* Code type selector */}
           <div className="flex gap-2">
             <button
+              type="button"
+              aria-pressed={codeType === 'barcode'}
               onClick={() => setCodeType('barcode')}
               className={`flex items-center gap-2 px-4 py-2 rounded-lg border ${
                 codeType === 'barcode'
@@ -140,10 +143,12 @@ export function BarcodeExport() {
                   : 'bg-white text-gray-700 border-gray-300 dark:bg-gray-800 dark:border-gray-700 dark:text-gray-300'
               }`}
             >
-              <Barcode className="w-4 h-4" />
+              <Barcode className="w-4 h-4" aria-hidden="true" />
               條碼 (CODE128)
             </button>
             <button
+              type="button"
+              aria-pressed={codeType === 'qrcode'}
               onClick={() => setCodeType('qrcode')}
               className={`flex items-center gap-2 px-4 py-2 rounded-lg border ${
                 codeType === 'qrcode'
@@ -151,7 +156,7 @@ export function BarcodeExport() {
                   : 'bg-white text-gray-700 border-gray-300 dark:bg-gray-800 dark:border-gray-700 dark:text-gray-300'
               }`}
             >
-              <QrCode className="w-4 h-4" />
+              <QrCode className="w-4 h-4" aria-hidden="true" />
               QR 碼
             </button>
           </div>
@@ -194,16 +199,21 @@ export function BarcodeExport() {
             </div>
           ) : (
             items.map(item => (
-              <div
+              <label
                 key={item.id}
-                onClick={() => toggleSelect(item.id)}
-                className={`flex items-center gap-3 p-3 bg-white border rounded-lg cursor-pointer dark:bg-gray-800 ${
+                className={`relative flex items-center gap-3 p-3 bg-white border rounded-lg cursor-pointer focus-within:ring-2 focus-within:ring-blue-500 dark:bg-gray-800 ${
                   item.selected
                     ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
                     : 'border-gray-200 dark:border-gray-700'
                 }`}
               >
-                <div className="flex-shrink-0">
+                <input
+                  type="checkbox"
+                  checked={item.selected}
+                  onChange={() => toggleSelect(item.id)}
+                  className="sr-only"
+                />
+                <div className="flex-shrink-0" aria-hidden="true">
                   {item.selected ? (
                     <CheckSquare className="w-5 h-5 text-blue-600" />
                   ) : (
@@ -219,12 +229,12 @@ export function BarcodeExport() {
                   </div>
                 </div>
                 {(codeType === 'barcode' && item.barcodeDataUrl) && (
-                  <img src={item.barcodeDataUrl} alt="barcode" className="h-12" />
+                  <img src={item.barcodeDataUrl} alt={`${item.name} 條碼`} className="h-12" />
                 )}
                 {(codeType === 'qrcode' && item.qrcodeDataUrl) && (
-                  <img src={item.qrcodeDataUrl} alt="qrcode" className="h-12 w-12" />
+                  <img src={item.qrcodeDataUrl} alt={`${item.name} QR 碼`} className="h-12 w-12" />
                 )}
-              </div>
+              </label>
             ))
           )}
         </div>

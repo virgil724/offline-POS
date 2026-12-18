@@ -3,6 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Plus, Search, ChevronLeft, ChevronRight, Package, Barcode, AlertCircle } from 'lucide-react';
 import { useProductStore, MAX_PRODUCTS } from '../stores/productStore';
 import { ProductCard } from '../components/ProductCard';
+import { FormField } from '../components/ui/FormField';
+import { IconButton } from '../components/ui/IconButton';
 
 export function Products() {
   const navigate = useNavigate();
@@ -69,31 +71,37 @@ export function Products() {
         {/* Search and Add */}
         <div className="flex gap-3 mb-6">
           <form onSubmit={handleSearch} className="flex-grow">
-            <div className="relative">
-              <input
-                type="text"
-                placeholder="搜尋商品名稱..."
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                className="w-full px-4 py-2 pl-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-800 dark:border-gray-700 dark:text-white"
-              />
-              <Search className="absolute left-3 top-2.5 w-5 h-5 text-gray-400" />
-            </div>
+            <FormField label="搜尋商品名稱" hideLabel className="relative">
+              {(inputProps) => (
+                <>
+                  <input
+                    {...inputProps}
+                    type="text"
+                    placeholder="搜尋商品名稱..."
+                    value={searchInput}
+                    onChange={(e) => setSearchInput(e.target.value)}
+                    className="w-full px-4 py-2 pl-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-800 dark:border-gray-700 dark:text-white"
+                  />
+                  <Search className="absolute left-3 top-2.5 w-5 h-5 text-gray-400" aria-hidden="true" />
+                </>
+              )}
+            </FormField>
           </form>
           <button
+            type="button"
             onClick={handleSearch}
             className="px-4 py-2 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300"
           >
             搜尋
           </button>
-          <Link
+          <IconButton
             to="/barcode-export"
+            label="批次匯出條碼"
             className="flex items-center gap-1 px-4 py-2 text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 dark:bg-gray-800 dark:border-gray-700 dark:text-gray-300"
-            title="批次匯出條碼"
+            icon={<Barcode className="w-5 h-5" />}
           >
-            <Barcode className="w-5 h-5" />
             <span className="hidden sm:inline">條碼</span>
-          </Link>
+          </IconButton>
           <Link
             to={totalCount >= MAX_PRODUCTS ? '#' : '/products/new'}
             onClick={(e) => {

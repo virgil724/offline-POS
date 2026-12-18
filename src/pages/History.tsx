@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import {
   ArrowLeft,
   Calendar,
@@ -33,6 +32,8 @@ import {
   getPresetDateRange,
   type DateRangePreset,
 } from '../utils/dateRange';
+import { IconButton } from '../components/ui/IconButton';
+import { FormField } from '../components/ui/FormField';
 import { Modal } from '../components/Modal';
 import { StatusBanner } from '../components/StatusBanner';
 
@@ -460,13 +461,12 @@ export function History() {
       {/* Header */}
       <header className="sticky top-0 z-10 bg-white border-b border-gray-200 shadow-sm dark:bg-gray-800 dark:border-gray-700">
         <div className="flex items-center gap-3 px-4 h-14 max-w-4xl mx-auto">
-          <Link
+          <IconButton
             to="/"
-            aria-label="返回"
+            label="返回銷售開單"
             className="w-11 h-11 -ml-2 flex items-center justify-center text-gray-600 hover:bg-gray-100 rounded-lg dark:text-gray-400 dark:hover:bg-gray-700"
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </Link>
+            icon={<ArrowLeft className="w-5 h-5" />}
+          />
           <div className="flex items-center gap-2">
             <Receipt className="w-6 h-6 text-blue-600" />
             <h1 className="text-lg font-bold text-gray-900 dark:text-white">
@@ -652,14 +652,19 @@ export function History() {
             </div>
           ) : (
             <div className="space-y-3">
-              {transactions.map((transaction) => (
+              {transactions.map((transaction) => {
+                const isExpanded = expandedId === transaction.id;
+                const detailsId = `transaction-details-${transaction.id}`;
+                return (
                 <article
                   key={transaction.id}
                   className="bg-white border border-gray-200 rounded-xl shadow-xs dark:bg-gray-800 dark:border-gray-700 overflow-hidden"
                 >
                   <button
                     type="button"
-                    className="w-full p-4 flex items-start justify-between text-left hover:bg-gray-50 dark:hover:bg-gray-700/40 transition-colors"
+                    aria-expanded={isExpanded}
+                    aria-controls={detailsId}
+                    className="w-full p-4 flex items-start justify-between text-left hover:bg-gray-50 dark:hover:bg-gray-700/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 transition-colors"
                     onClick={() => toggleExpand(transaction.id)}
                   >
                     <div className="flex flex-col gap-1">
@@ -683,8 +688,11 @@ export function History() {
                   </button>
 
                   {/* Expanded details */}
-                  {expandedId === transaction.id && transaction.items && (
-                    <div className="border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/60 p-4 space-y-3">
+                  {isExpanded && transaction.items && (
+                    <div
+                      id={detailsId}
+                      className="border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/60 p-4 space-y-3"
+                    >
                       <div className="space-y-2">
                         <h4 className="text-xs font-medium text-gray-500 dark:text-gray-400">
                           商品明細
@@ -751,7 +759,8 @@ export function History() {
                     </div>
                   )}
                 </article>
-              ))}
+                );
+              })}
             </div>
           )}
 
@@ -829,33 +838,31 @@ export function History() {
         <StatusBanner variant="success" message={success} className="mb-4 text-sm" />
 
         {/* Add item by barcode */}
-        <div className="mb-4">
-          <label className="block mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">
-            掃描條碼新增商品
-          </label>
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={newBarcode}
-              onChange={(e) => setNewBarcode(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  addItemByBarcode();
-                }
-              }}
-              placeholder="輸入條碼..."
-              className="flex-1 h-11 px-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-900 dark:border-gray-700 dark:text-white"
-            />
-            <button
-              type="button"
-              onClick={addItemByBarcode}
-              aria-label="新增商品"
-              className="h-11 px-4 text-white bg-blue-600 rounded-lg hover:bg-blue-700"
-            >
-              <Plus className="w-5 h-5" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
+        <FormField label="掃描條碼新增商品" className="mb-4">
+          {(inputProps) => (
+            <div className="flex gap-2">
+              <input
+                {...inputProps}
+                type="text"
+                value={newBarcode}
+                onChange={(e) => setNewBarcode(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    addItemByBarcode();
+                  }
+                }}
+                placeholder="輸入條碼..."
+                className="flex-1 h-11 px-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-900 dark:border-gray-700 dark:text-white"
+              />
+              <IconButton
+                label="加入條碼商品"
+                onClick={addItemByBarcode}
+                className="h-11 px-4 text-white bg-blue-600 rounded-lg hover:bg-blue-700"
+                icon={<Plus className="w-5 h-5" />}
+              />
+            </div>
+          )}
+        </FormField>
 
         {/* Items list */}
         <div className="mb-4">

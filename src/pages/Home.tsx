@@ -404,7 +404,11 @@ export function Home() {
         <div className="flex items-center gap-2 mb-4">
           <div className="relative flex-grow">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+            <label htmlFor="product-search-input" className="sr-only">
+              搜尋商品名稱
+            </label>
             <input
+              id="product-search-input"
               type="text"
               placeholder="搜尋商品名稱..."
               value={searchQuery}
@@ -677,10 +681,11 @@ export function Home() {
           </div>
 
           <div>
-            <label className="block mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">
+            <label htmlFor="cash-received-input" className="block mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">
               實收金額
             </label>
             <input
+              id="cash-received-input"
               ref={cashInputRef}
               type="number"
               value={cashReceived}
@@ -889,12 +894,13 @@ export function Home() {
 
         {/* Custom discount input */}
         <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
-          <label className="block mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">
+          <label htmlFor="custom-discount-input" className="block mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">
             自訂折扣
           </label>
           <div className="flex gap-2">
             <div className="relative flex-1">
               <input
+                id="custom-discount-input"
                 ref={customDiscountInputRef}
                 type="number"
                 value={customDiscount}
