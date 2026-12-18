@@ -1,10 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  AlertCircle,
   ArrowLeft,
   Calendar,
-  Check,
   Download,
   Edit2,
   Minus,
@@ -35,6 +33,8 @@ import {
   getPresetDateRange,
   type DateRangePreset,
 } from '../utils/dateRange';
+import { Modal } from '../components/Modal';
+import { StatusBanner } from '../components/StatusBanner';
 
 interface TransactionWithItems extends Transaction {
   items?: TransactionItem[];
@@ -80,6 +80,9 @@ export function History() {
   // Delete confirmation state
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const deleteDescriptionId = useId();
+  const hasOpenModal =
+    showDeleteConfirm || (showEditModal && Boolean(editingTransaction));
 
   const requestSeqRef = useRef(0);
 
@@ -473,20 +476,22 @@ export function History() {
         </div>
       </header>
 
-      <main className="px-4 py-4 max-w-4xl mx-auto space-y-4">
+      <main className="px-4 py-4 max-w-4xl mx-auto">
         {/* Alerts */}
-        {error && (
-          <div className="p-3 text-sm text-red-700 bg-red-100 rounded-lg flex items-center gap-2 dark:bg-red-900/30 dark:text-red-300">
-            <AlertCircle className="w-5 h-5 shrink-0" />
-            <span>{error}</span>
-          </div>
-        )}
-        {success && (
-          <div className="p-3 text-sm text-green-700 bg-green-100 rounded-lg flex items-center gap-2 dark:bg-green-900/30 dark:text-green-300">
-            <Check className="w-5 h-5 shrink-0" />
-            <span>{success}</span>
-          </div>
-        )}
+        <div className={!hasOpenModal && (error || success) ? 'space-y-2 mb-4' : undefined}>
+          <StatusBanner
+            variant="error"
+            message={!hasOpenModal ? error : null}
+            className="text-sm"
+          />
+          <StatusBanner
+            variant="success"
+            message={!hasOpenModal ? success : null}
+            className="text-sm"
+          />
+        </div>
+
+        <div className="space-y-4">
 
         {/* Search & Date-Range Filters */}
         <section className="space-y-3">
@@ -511,7 +516,7 @@ export function History() {
                 }}
                 className="w-9 h-9 flex items-center justify-center absolute right-1 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded-md"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             )}
           </div>
@@ -764,200 +769,203 @@ export function History() {
             </div>
           )}
         </section>
+        </div>
       </main>
 
       {/* Delete Confirmation Modal */}
-      {showDeleteConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-sm p-6 bg-white rounded-xl shadow-xl dark:bg-gray-800">
-            <h2 className="mb-3 text-lg font-bold text-gray-900 dark:text-white">
-              確認刪除
-            </h2>
-            <p className="mb-6 text-sm text-gray-600 dark:text-gray-400">
-              確定要刪除此訂單嗎？刪除後將恢復商品庫存。
-            </p>
-            <div className="flex gap-3">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowDeleteConfirm(false);
-                  setDeletingId(null);
-                }}
-                className="flex-1 h-11 px-4 text-sm font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300"
-              >
-                取消
-              </button>
-              <button
-                type="button"
-                onClick={handleDelete}
-                className="flex-1 h-11 px-4 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700"
-              >
-                確認刪除
-              </button>
-            </div>
-          </div>
+      <Modal
+        isOpen={showDeleteConfirm}
+        onClose={() => {
+          setShowDeleteConfirm(false);
+          setDeletingId(null);
+          setError(null);
+        }}
+        title="確認刪除"
+        role="alertdialog"
+        ariaDescribedBy={deleteDescriptionId}
+        maxWidthClassName="max-w-sm"
+      >
+        <StatusBanner variant="error" message={error} className="mb-4 text-sm" />
+        <p id={deleteDescriptionId} className="mb-6 text-sm text-gray-600 dark:text-gray-400">
+          確定要刪除此訂單嗎？刪除後將恢復商品庫存。
+        </p>
+        <div className="flex gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              setShowDeleteConfirm(false);
+              setDeletingId(null);
+              setError(null);
+            }}
+            className="flex-1 h-11 px-4 text-sm font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300"
+          >
+            取消
+          </button>
+          <button
+            type="button"
+            onClick={handleDelete}
+            className="flex-1 h-11 px-4 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700"
+          >
+            確認刪除
+          </button>
         </div>
-      )}
+      </Modal>
 
       {/* Edit Transaction Modal */}
-      {showEditModal && editingTransaction && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md p-6 bg-white rounded-xl shadow-xl dark:bg-gray-800 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-bold text-gray-900 dark:text-white">
-                修改訂單
-              </h2>
-              <button
-                type="button"
-                aria-label="關閉"
-                onClick={() => {
-                  setShowEditModal(false);
-                  setEditingTransaction(null);
-                  setEditItems([]);
-                  setNewBarcode('');
-                }}
-                className="p-1 text-gray-500 hover:text-gray-700 dark:text-gray-400"
-              >
-                <X className="w-6 h-6" />
-              </button>
-            </div>
+      <Modal
+        isOpen={showEditModal && Boolean(editingTransaction)}
+        onClose={() => {
+          setShowEditModal(false);
+          setEditingTransaction(null);
+          setEditItems([]);
+          setNewBarcode('');
+          setError(null);
+        }}
+        title="修改訂單"
+        maxWidthClassName="max-w-md"
+        contentClassName="max-h-[90vh] overflow-y-auto"
+      >
+        <StatusBanner variant="error" message={error} className="mb-4 text-sm" />
+        <StatusBanner variant="success" message={success} className="mb-4 text-sm" />
 
-            {/* Add item by barcode */}
-            <div className="mb-4">
-              <label className="block mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">
-                掃描條碼新增商品
-              </label>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={newBarcode}
-                  onChange={(e) => setNewBarcode(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      addItemByBarcode();
-                    }
-                  }}
-                  placeholder="輸入條碼..."
-                  className="flex-1 h-11 px-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-900 dark:border-gray-700 dark:text-white"
-                />
-                <button
-                  type="button"
-                  onClick={addItemByBarcode}
-                  className="h-11 px-4 text-white bg-blue-600 rounded-lg hover:bg-blue-700"
-                >
-                  <Plus className="w-5 h-5" />
-                </button>
-              </div>
-            </div>
-
-            {/* Items list */}
-            <div className="mb-4">
-              <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                商品明細
-              </h3>
-              {editItems.length === 0 ? (
-                <p className="text-gray-500 text-center py-4">
-                  沒有商品，請掃描條碼新增
-                </p>
-              ) : (
-                <div className="space-y-2">
-                  {editItems.map((item, index) => (
-                    <div
-                      key={`${item.productId}-${index}`}
-                      className="flex items-center justify-between p-3 bg-gray-50 rounded-lg dark:bg-gray-900"
-                    >
-                      <div className="flex-grow">
-                        <p className="text-sm font-medium text-gray-900 dark:text-white">
-                          {item.name}
-                        </p>
-                        <p className="text-xs text-gray-500 tabular-nums">
-                          ${formatPrice(item.price)} / 件
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => updateEditItemQuantity(index, -1)}
-                          className="w-8 h-8 flex items-center justify-center text-gray-600 bg-gray-200 rounded hover:bg-gray-300 dark:bg-gray-700 dark:text-gray-300"
-                        >
-                          <Minus className="w-4 h-4" />
-                        </button>
-                        <span className="w-8 text-center text-sm font-medium tabular-nums">
-                          {item.quantity}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => updateEditItemQuantity(index, 1)}
-                          className="w-8 h-8 flex items-center justify-center text-gray-600 bg-gray-200 rounded hover:bg-gray-300 dark:bg-gray-700 dark:text-gray-300"
-                        >
-                          <Plus className="w-4 h-4" />
-                        </button>
-                      </div>
-                      <div className="ml-3 text-right min-w-[60px]">
-                        <p className="text-sm font-medium text-gray-900 dark:text-white tabular-nums">
-                          ${formatPrice(item.price * item.quantity)}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Total */}
-            <div className="p-4 bg-blue-50 rounded-lg dark:bg-blue-900/20 mb-4 space-y-1.5">
-              {(editingTransaction.discountAmount ?? 0) > 0 && (
-                <>
-                  <div className="flex justify-between items-center text-sm text-gray-600 dark:text-gray-400">
-                    <span>商品小計</span>
-                    <span className="tabular-nums">
-                      ${formatPrice(calculateEditSubtotal())}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center text-sm text-emerald-700 dark:text-emerald-400">
-                    <span>{editingTransaction.discountLabel || '折扣'}</span>
-                    <span className="tabular-nums">
-                      -${formatPrice(editingTransaction.discountAmount!)}
-                    </span>
-                  </div>
-                </>
-              )}
-              <div className="flex justify-between items-center">
-                <span className="text-gray-700 dark:text-gray-300 font-medium">
-                  訂單總計
-                </span>
-                <span className="text-2xl font-bold text-blue-600 tabular-nums">
-                  ${formatPrice(calculateEditNetTotal())}
-                </span>
-              </div>
-            </div>
-
-            {/* Action buttons */}
-            <div className="flex gap-3">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowEditModal(false);
-                  setEditingTransaction(null);
-                  setEditItems([]);
-                  setNewBarcode('');
-                }}
-                className="flex-1 h-11 px-4 text-sm font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300"
-              >
-                取消
-              </button>
-              <button
-                type="button"
-                onClick={saveEdit}
-                disabled={editItems.length === 0 || saving}
-                className="flex-1 h-11 px-4 text-sm font-medium text-white bg-emerald-700 rounded-lg hover:bg-emerald-800 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {saving ? '儲存中...' : '儲存修改'}
-              </button>
-            </div>
+        {/* Add item by barcode */}
+        <div className="mb-4">
+          <label className="block mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">
+            掃描條碼新增商品
+          </label>
+          <div className="flex gap-2">
+            <input
+              type="text"
+              value={newBarcode}
+              onChange={(e) => setNewBarcode(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  addItemByBarcode();
+                }
+              }}
+              placeholder="輸入條碼..."
+              className="flex-1 h-11 px-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-900 dark:border-gray-700 dark:text-white"
+            />
+            <button
+              type="button"
+              onClick={addItemByBarcode}
+              aria-label="新增商品"
+              className="h-11 px-4 text-white bg-blue-600 rounded-lg hover:bg-blue-700"
+            >
+              <Plus className="w-5 h-5" aria-hidden="true" />
+            </button>
           </div>
         </div>
-      )}
+
+        {/* Items list */}
+        <div className="mb-4">
+          <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+            商品明細
+          </h3>
+          {editItems.length === 0 ? (
+            <p className="text-gray-500 text-center py-4">
+              沒有商品，請掃描條碼新增
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {editItems.map((item, index) => (
+                <div
+                  key={`${item.productId}-${index}`}
+                  className="flex items-center justify-between p-3 bg-gray-50 rounded-lg dark:bg-gray-900"
+                >
+                  <div className="flex-grow">
+                    <p className="text-sm font-medium text-gray-900 dark:text-white">
+                      {item.name}
+                    </p>
+                    <p className="text-xs text-gray-500 tabular-nums">
+                      ${formatPrice(item.price)} / 件
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => updateEditItemQuantity(index, -1)}
+                      aria-label={`減少 ${item.name} 數量`}
+                      className="w-8 h-8 flex items-center justify-center text-gray-600 bg-gray-200 rounded hover:bg-gray-300 dark:bg-gray-700 dark:text-gray-300"
+                    >
+                      <Minus className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                    <span className="w-8 text-center text-sm font-medium tabular-nums">
+                      {item.quantity}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => updateEditItemQuantity(index, 1)}
+                      aria-label={`增加 ${item.name} 數量`}
+                      className="w-8 h-8 flex items-center justify-center text-gray-600 bg-gray-200 rounded hover:bg-gray-300 dark:bg-gray-700 dark:text-gray-300"
+                    >
+                      <Plus className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                  <div className="ml-3 text-right min-w-[60px]">
+                    <p className="text-sm font-medium text-gray-900 dark:text-white tabular-nums">
+                      ${formatPrice(item.price * item.quantity)}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Total */}
+        <div className="p-4 bg-blue-50 rounded-lg dark:bg-blue-900/20 mb-4 space-y-1.5">
+          {editingTransaction && (editingTransaction.discountAmount ?? 0) > 0 && (
+            <>
+              <div className="flex justify-between items-center text-sm text-gray-600 dark:text-gray-400">
+                <span>商品小計</span>
+                <span className="tabular-nums">
+                  ${formatPrice(calculateEditSubtotal())}
+                </span>
+              </div>
+              <div className="flex justify-between items-center text-sm text-emerald-700 dark:text-emerald-400">
+                <span>{editingTransaction.discountLabel || '折扣'}</span>
+                <span className="tabular-nums">
+                  -${formatPrice(editingTransaction.discountAmount!)}
+                </span>
+              </div>
+            </>
+          )}
+          <div className="flex justify-between items-center">
+            <span className="text-gray-700 dark:text-gray-300 font-medium">
+              訂單總計
+            </span>
+            <span className="text-2xl font-bold text-blue-600 tabular-nums">
+              ${formatPrice(calculateEditNetTotal())}
+            </span>
+          </div>
+        </div>
+
+        {/* Action buttons */}
+        <div className="flex gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              setShowEditModal(false);
+              setEditingTransaction(null);
+              setEditItems([]);
+              setNewBarcode('');
+              setError(null);
+            }}
+            className="flex-1 h-11 px-4 text-sm font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300"
+          >
+            取消
+          </button>
+          <button
+            type="button"
+            onClick={saveEdit}
+            disabled={editItems.length === 0 || saving}
+            className="flex-1 h-11 px-4 text-sm font-medium text-white bg-emerald-700 rounded-lg hover:bg-emerald-800 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {saving ? '儲存中...' : '儲存修改'}
+          </button>
+        </div>
+      </Modal>
     </div>
   );
 }

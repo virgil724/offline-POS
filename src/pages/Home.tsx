@@ -7,8 +7,6 @@ import {
   Search,
   Camera,
   ShoppingCart,
-  Check,
-  AlertCircle,
   Banknote,
   CreditCard,
   X,
@@ -20,6 +18,8 @@ import { createTransaction } from '../db/transactions';
 import { CartItem } from '../components/CartItem';
 import { ProductCard } from '../components/ProductCard';
 import { BarcodeScanner } from '../components/BarcodeScanner';
+import { Modal } from '../components/Modal';
+import { StatusBanner } from '../components/StatusBanner';
 import type { ScanFeedback } from '../utils/scanner';
 import type { Product, Transaction, TransactionItem } from '../types';
 import { generateUUID, formatPrice } from '../utils/barcode';
@@ -46,6 +46,8 @@ export function Home() {
   const [generatingQR, setGeneratingQR] = useState(false);
   const [showDiscountModal, setShowDiscountModal] = useState(false);
   const [customDiscount, setCustomDiscount] = useState('');
+  const cashInputRef = useRef<HTMLInputElement>(null);
+  const customDiscountInputRef = useRef<HTMLInputElement>(null);
 
   const {
     items,
@@ -383,29 +385,19 @@ export function Home() {
         </div>
       </header>
 
-      {/* Floating feedback toast (avoids shifting the catalog grid on tap) */}
-      {(error || success) && (
-        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-30 w-[calc(100%-2rem)] max-w-md pointer-events-none">
-          {error && (
-            <div
-              role="alert"
-              className="p-3 text-sm font-medium text-red-800 bg-red-100/95 border border-red-200 rounded-xl shadow-md backdrop-blur-xs flex items-center gap-2 dark:bg-red-900/90 dark:border-red-800 dark:text-red-100"
-            >
-              <AlertCircle className="w-5 h-5 shrink-0" />
-              <span className="truncate">{error}</span>
-            </div>
-          )}
-          {success && (
-            <div
-              role="status"
-              className="p-3 text-sm font-medium text-emerald-800 bg-emerald-100/95 border border-emerald-200 rounded-xl shadow-md backdrop-blur-xs flex items-center gap-2 dark:bg-emerald-900/90 dark:border-emerald-800 dark:text-emerald-100"
-            >
-              <Check className="w-5 h-5 shrink-0" />
-              <span className="truncate">{success}</span>
-            </div>
-          )}
-        </div>
-      )}
+      {/* Floating feedback toast (persistent live regions; avoids shifting the catalog grid on tap) */}
+      <div className="fixed top-16 left-1/2 -translate-x-1/2 z-30 w-[calc(100%-2rem)] max-w-md pointer-events-none space-y-2">
+        <StatusBanner
+          variant="error"
+          message={!showCashModal && !showOnlineModal ? error : null}
+          className="text-sm font-medium border border-red-200 rounded-xl shadow-md backdrop-blur-xs dark:border-red-800"
+        />
+        <StatusBanner
+          variant="success"
+          message={success}
+          className="text-sm font-medium border border-green-200 rounded-xl shadow-md backdrop-blur-xs dark:border-green-800"
+        />
+      </div>
 
       <main className="px-4 py-4 pb-28 lg:pb-6 max-w-5xl mx-auto">
         {/* Search & Scan bar */}
@@ -426,7 +418,7 @@ export function Home() {
                 aria-label="清除搜尋"
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             )}
           </div>
@@ -601,7 +593,7 @@ export function Home() {
                 onClick={() => setShowCartSheet(false)}
                 className="w-10 h-10 rounded-xl flex items-center justify-center text-gray-500 hover:bg-gray-200 dark:text-gray-400 dark:hover:bg-gray-800"
               >
-                <X className="w-5 h-5" />
+                <X className="w-5 h-5" aria-hidden="true" />
               </button>
             </div>
 
@@ -647,350 +639,313 @@ export function Home() {
       )}
 
       {/* Cash Payment Modal */}
-      {showCashModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">
-          <div className="w-full max-w-md p-6 bg-white rounded-lg shadow-xl dark:bg-gray-800">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-xl font-bold text-gray-900 dark:text-white">
-                現金交易
-              </h2>
-              <button
-                onClick={() => {
-                  setShowCashModal(false);
-                  setCashReceived('');
-                  setError(null);
-                }}
-                disabled={isSubmitting}
-                className="p-1 text-gray-500 hover:text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed dark:text-gray-400"
-              >
-                <X className="w-6 h-6" />
-              </button>
-            </div>
+      <Modal
+        isOpen={showCashModal}
+        onClose={() => {
+          setShowCashModal(false);
+          setCashReceived('');
+          setError(null);
+        }}
+        title="現金交易"
+        closeDisabled={isSubmitting}
+        initialFocusRef={cashInputRef}
+        maxWidthClassName="max-w-md"
+      >
+        <StatusBanner variant="error" message={error} className="mb-4 text-sm" />
 
-            {error && (
-              <div
-                role="alert"
-                className="p-3 mb-4 text-sm text-red-700 bg-red-100 rounded-lg flex items-center gap-2 dark:bg-red-900/30 dark:text-red-300"
-              >
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                <span>{error}</span>
-              </div>
-            )}
-
-            <div className="mb-6 space-y-4">
-              <div className="p-4 bg-blue-50 rounded-lg dark:bg-blue-900/20">
-                {discount && (
-                  <>
-                    <div className="text-sm text-gray-600 dark:text-gray-400 mb-1">
-                      原價
-                    </div>
-                    <div className="text-xl text-gray-500 line-through mb-2">
-                      ${formatPrice(getTotal())}
-                    </div>
-                    <div className="flex items-center gap-2 mb-1">
-                      <span className="text-sm text-green-600 font-medium">{discount.label}</span>
-                    </div>
-                  </>
-                )}
+        <div className="mb-6 space-y-4">
+          <div className="p-4 bg-blue-50 rounded-lg dark:bg-blue-900/20">
+            {discount && (
+              <>
                 <div className="text-sm text-gray-600 dark:text-gray-400 mb-1">
-                  {discount ? '應收金額' : '應收金額'}
+                  原價
                 </div>
-                <div className="text-3xl font-bold text-blue-600">
-                  ${formatPrice(getFinalTotal())}
+                <div className="text-xl text-gray-500 line-through mb-2">
+                  ${formatPrice(getTotal())}
                 </div>
-              </div>
-
-              <div>
-                <label className="block mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">
-                  實收金額
-                </label>
-                <input
-                  type="number"
-                  value={cashReceived}
-                  onChange={(e) => setCashReceived(e.target.value)}
-                  placeholder="輸入收款金額"
-                  min="0"
-                  step="1"
-                  className="w-full px-4 py-3 text-xl border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 dark:bg-gray-800 dark:border-gray-700 dark:text-white"
-                  autoFocus
-                />
-              </div>
-
-              {cashReceived && parseInt(cashReceived, 10) > 0 && (
-                <div className="p-4 bg-green-50 rounded-lg dark:bg-green-900/20">
-                  <div className="text-sm text-gray-600 dark:text-gray-400 mb-1">
-                    找零金額
-                  </div>
-                  <div className="text-3xl font-bold text-green-600">
-                    ${calculateChange()}
-                  </div>
+                <div className="flex items-center gap-2 mb-1">
+                  <span className="text-sm text-green-600 font-medium">{discount.label}</span>
                 </div>
-              )}
+              </>
+            )}
+            <div className="text-sm text-gray-600 dark:text-gray-400 mb-1">
+              {discount ? '應收金額' : '應收金額'}
             </div>
-
-            <div className="flex gap-3">
-              <button
-                onClick={() => {
-                  setShowCashModal(false);
-                  setCashReceived('');
-                  setError(null);
-                }}
-                disabled={isSubmitting}
-                className="flex-1 px-4 py-3 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed dark:bg-gray-700 dark:text-gray-300"
-              >
-                取消
-              </button>
-              <button
-                onClick={handleCashPayment}
-                disabled={isSubmitting || !cashReceived || parseInt(cashReceived, 10) < Math.round(getFinalTotal() / 100)}
-                className="flex-1 px-4 py-3 text-white bg-green-600 rounded-lg hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {isSubmitting ? '處理中...' : '完成收款'}
-              </button>
+            <div className="text-3xl font-bold text-blue-600">
+              ${formatPrice(getFinalTotal())}
             </div>
           </div>
+
+          <div>
+            <label className="block mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">
+              實收金額
+            </label>
+            <input
+              ref={cashInputRef}
+              type="number"
+              value={cashReceived}
+              onChange={(e) => setCashReceived(e.target.value)}
+              placeholder="輸入收款金額"
+              min="0"
+              step="1"
+              className="w-full px-4 py-3 text-xl border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 dark:bg-gray-800 dark:border-gray-700 dark:text-white"
+            />
+          </div>
+
+          {cashReceived && parseInt(cashReceived, 10) > 0 && (
+            <div className="p-4 bg-green-50 rounded-lg dark:bg-green-900/20">
+              <div className="text-sm text-gray-600 dark:text-gray-400 mb-1">
+                找零金額
+              </div>
+              <div className="text-3xl font-bold text-green-600">
+                ${calculateChange()}
+              </div>
+            </div>
+          )}
         </div>
-      )}
+
+        <div className="flex gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              setShowCashModal(false);
+              setCashReceived('');
+              setError(null);
+            }}
+            disabled={isSubmitting}
+            className="flex-1 px-4 py-3 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed dark:bg-gray-700 dark:text-gray-300"
+          >
+            取消
+          </button>
+          <button
+            type="button"
+            onClick={handleCashPayment}
+            disabled={isSubmitting || !cashReceived || parseInt(cashReceived, 10) < Math.round(getFinalTotal() / 100)}
+            className="flex-1 px-4 py-3 text-white bg-green-600 rounded-lg hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {isSubmitting ? '處理中...' : '完成收款'}
+          </button>
+        </div>
+      </Modal>
 
       {/* Online Payment Modal */}
-      {showOnlineModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">
-          <div className="w-full max-w-sm p-6 bg-white rounded-lg shadow-xl dark:bg-gray-800">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-xl font-bold text-gray-900 dark:text-white">
-                線上支付
-              </h2>
+      <Modal
+        isOpen={showOnlineModal}
+        onClose={() => {
+          setShowOnlineModal(false);
+          setQrCodeData(null);
+          setError(null);
+        }}
+        title="線上支付"
+        closeDisabled={isSubmitting}
+        maxWidthClassName="max-w-sm"
+      >
+        <StatusBanner variant="error" message={error} className="mb-4 text-sm" />
+
+        <div className="mb-6 text-center">
+          <div className="mb-4">
+            {discount && (
+              <>
+                <div className="text-sm text-gray-600 dark:text-gray-400 mb-1">
+                  原價
+                </div>
+                <div className="text-xl text-gray-500 line-through mb-2">
+                  ${formatPrice(getTotal())}
+                </div>
+                <div className="text-sm text-green-600 font-medium mb-1">
+                  {discount.label}
+                </div>
+              </>
+            )}
+            <div className="text-sm text-gray-600 dark:text-gray-400 mb-1">
+              應付金額
+            </div>
+            <div className="text-3xl font-bold text-blue-600">
+              ${formatPrice(getFinalTotal())}
+            </div>
+          </div>
+
+          {generatingQR ? (
+            <div className="py-8">
+              <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-blue-600 mx-auto"></div>
+              <p className="mt-4 text-gray-600 dark:text-gray-400">
+                產生 QR 碼中...
+              </p>
+            </div>
+          ) : qrCodeData ? (
+            <div className="space-y-4">
+              <div className="bg-white p-4 rounded-lg inline-block">
+                <img
+                  src={qrCodeData}
+                  alt="Payment QR Code"
+                  className="w-48 h-48"
+                />
+              </div>
+              <p className="text-sm text-gray-600 dark:text-gray-400">
+                請掃描 QR 碼進行轉帳
+              </p>
               <button
-                onClick={() => {
-                  setShowOnlineModal(false);
-                  setQrCodeData(null);
-                  setError(null);
-                }}
+                type="button"
+                onClick={handleOnlinePaymentComplete}
                 disabled={isSubmitting}
-                className="p-1 text-gray-500 hover:text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed dark:text-gray-400"
+                className="w-full px-4 py-3 text-white bg-green-600 rounded-lg hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <X className="w-6 h-6" />
+                {isSubmitting ? '處理中...' : '確認已收款'}
               </button>
             </div>
-
-            {error && (
-              <div
-                role="alert"
-                className="p-3 mb-4 text-sm text-red-700 bg-red-100 rounded-lg flex items-center gap-2 dark:bg-red-900/30 dark:text-red-300"
+          ) : (
+            <div className="space-y-4">
+              <p className="text-sm text-gray-600 dark:text-gray-400 py-4">
+                顧客完成線上支付後，點擊確認
+              </p>
+              <button
+                type="button"
+                onClick={handleOnlinePaymentComplete}
+                disabled={isSubmitting}
+                className="w-full px-4 py-3 text-white bg-green-600 rounded-lg hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                <span>{error}</span>
-              </div>
-            )}
-
-            <div className="mb-6 text-center">
-              <div className="mb-4">
-                {discount && (
-                  <>
-                    <div className="text-sm text-gray-600 dark:text-gray-400 mb-1">
-                      原價
-                    </div>
-                    <div className="text-xl text-gray-500 line-through mb-2">
-                      ${formatPrice(getTotal())}
-                    </div>
-                    <div className="text-sm text-green-600 font-medium mb-1">
-                      {discount.label}
-                    </div>
-                  </>
-                )}
-                <div className="text-sm text-gray-600 dark:text-gray-400 mb-1">
-                  應付金額
-                </div>
-                <div className="text-3xl font-bold text-blue-600">
-                  ${formatPrice(getFinalTotal())}
-                </div>
-              </div>
-
-              {generatingQR ? (
-                <div className="py-8">
-                  <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-blue-600 mx-auto"></div>
-                  <p className="mt-4 text-gray-600 dark:text-gray-400">
-                    產生 QR 碼中...
-                  </p>
-                </div>
-              ) : qrCodeData ? (
-                <div className="space-y-4">
-                  <div className="bg-white p-4 rounded-lg inline-block">
-                    <img
-                      src={qrCodeData}
-                      alt="Payment QR Code"
-                      className="w-48 h-48"
-                    />
-                  </div>
-                  <p className="text-sm text-gray-600 dark:text-gray-400">
-                    請掃描 QR 碼進行轉帳
-                  </p>
-                  <button
-                    onClick={handleOnlinePaymentComplete}
-                    disabled={isSubmitting}
-                    className="w-full px-4 py-3 text-white bg-green-600 rounded-lg hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    {isSubmitting ? '處理中...' : '確認已收款'}
-                  </button>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  <p className="text-sm text-gray-600 dark:text-gray-400 py-4">
-                    顧客完成線上支付後，點擊確認
-                  </p>
-                  <button
-                    onClick={handleOnlinePaymentComplete}
-                    disabled={isSubmitting}
-                    className="w-full px-4 py-3 text-white bg-green-600 rounded-lg hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    {isSubmitting ? '處理中...' : '確認已收款'}
-                  </button>
-                </div>
-              )}
+                {isSubmitting ? '處理中...' : '確認已收款'}
+              </button>
             </div>
-
-            <button
-              onClick={() => {
-                setShowOnlineModal(false);
-                setQrCodeData(null);
-                setError(null);
-              }}
-              disabled={isSubmitting}
-              className="w-full px-4 py-2 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed dark:bg-gray-700 dark:text-gray-300"
-            >
-              取消
-            </button>
-          </div>
+          )}
         </div>
-      )}
+
+        <button
+          type="button"
+          onClick={() => {
+            setShowOnlineModal(false);
+            setQrCodeData(null);
+            setError(null);
+          }}
+          disabled={isSubmitting}
+          className="w-full px-4 py-2 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed dark:bg-gray-700 dark:text-gray-300"
+        >
+          取消
+        </button>
+      </Modal>
 
       {/* Discount Modal */}
-      {showDiscountModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">
-          <div className="w-full max-w-sm p-6 bg-white rounded-lg shadow-xl dark:bg-gray-800">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-xl font-bold text-gray-900 dark:text-white">
-                選擇折扣
-              </h2>
-              <button
-                onClick={() => {
-                  setShowDiscountModal(false);
-                  setCustomDiscount('');
-                }}
-                className="p-1 text-gray-500 hover:text-gray-700 dark:text-gray-400"
-              >
-                <X className="w-6 h-6" />
-              </button>
-            </div>
+      <Modal
+        isOpen={showDiscountModal}
+        onClose={() => {
+          setShowDiscountModal(false);
+          setCustomDiscount('');
+        }}
+        title="選擇折扣"
+        initialFocusRef={customDiscountInputRef}
+        maxWidthClassName="max-w-sm"
+      >
+        {/* Current total */}
+        <div className="mb-4 p-3 bg-gray-50 rounded-lg dark:bg-gray-900">
+          <div className="text-sm text-gray-600 dark:text-gray-400">原價</div>
+          <div className="text-2xl font-bold text-gray-900 dark:text-white">
+            ${formatPrice(getTotal())}
+          </div>
+        </div>
 
-            {/* Current total */}
-            <div className="mb-4 p-3 bg-gray-50 rounded-lg dark:bg-gray-900">
-              <div className="text-sm text-gray-600 dark:text-gray-400">原價</div>
-              <div className="text-2xl font-bold text-gray-900 dark:text-white">
-                ${formatPrice(getTotal())}
-              </div>
-            </div>
+        {/* Preset discount buttons */}
+        <div className="grid grid-cols-3 gap-2 mb-4">
+          {[95, 90, 85, 80, 70, 50].map((percent) => (
+            <button
+              key={percent}
+              type="button"
+              onClick={() => {
+                applyPercentDiscount(percent);
+                setShowDiscountModal(false);
+                setCustomDiscount('');
+              }}
+              className="py-3 text-sm font-medium bg-purple-100 text-purple-700 rounded-lg hover:bg-purple-200 dark:bg-purple-900/30 dark:text-purple-400"
+            >
+              {percent}折
+            </button>
+          ))}
+        </div>
 
-            {/* Preset discount buttons */}
-            <div className="grid grid-cols-3 gap-2 mb-4">
-              {[95, 90, 85, 80, 70, 50].map((percent) => (
-                <button
-                  key={percent}
-                  onClick={() => {
-                    applyPercentDiscount(percent);
-                    setShowDiscountModal(false);
-                    setCustomDiscount('');
-                  }}
-                  className="py-3 text-sm font-medium bg-purple-100 text-purple-700 rounded-lg hover:bg-purple-200 dark:bg-purple-900/30 dark:text-purple-400"
-                >
-                  {percent}折
-                </button>
-              ))}
-            </div>
+        {/* Round down options */}
+        <div className="grid grid-cols-2 gap-2 mb-4">
+          <button
+            type="button"
+            onClick={() => {
+              applyRoundDown10();
+              setShowDiscountModal(false);
+            }}
+            disabled={getTotal() % 1000 === 0}
+            className="py-3 text-sm font-medium bg-orange-100 text-orange-700 rounded-lg hover:bg-orange-200 disabled:opacity-50 disabled:cursor-not-allowed dark:bg-orange-900/30 dark:text-orange-400"
+          >
+            去個位數
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              applyRoundDown100();
+              setShowDiscountModal(false);
+            }}
+            disabled={getTotal() % 10000 === 0}
+            className="py-3 text-sm font-medium bg-orange-100 text-orange-700 rounded-lg hover:bg-orange-200 disabled:opacity-50 disabled:cursor-not-allowed dark:bg-orange-900/30 dark:text-orange-400"
+          >
+            去十位數
+          </button>
+        </div>
 
-            {/* Round down options */}
-            <div className="grid grid-cols-2 gap-2 mb-4">
-              <button
-                onClick={() => {
-                  applyRoundDown10();
-                  setShowDiscountModal(false);
-                }}
-                disabled={getTotal() % 1000 === 0}
-                className="py-3 text-sm font-medium bg-orange-100 text-orange-700 rounded-lg hover:bg-orange-200 disabled:opacity-50 disabled:cursor-not-allowed dark:bg-orange-900/30 dark:text-orange-400"
-              >
-                去個位數
-              </button>
-              <button
-                onClick={() => {
-                  applyRoundDown100();
-                  setShowDiscountModal(false);
-                }}
-                disabled={getTotal() % 10000 === 0}
-                className="py-3 text-sm font-medium bg-orange-100 text-orange-700 rounded-lg hover:bg-orange-200 disabled:opacity-50 disabled:cursor-not-allowed dark:bg-orange-900/30 dark:text-orange-400"
-              >
-                去十位數
-              </button>
-            </div>
-
-            {/* Custom discount input */}
-            <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
-              <label className="block mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">
-                自訂折扣
-              </label>
-              <div className="flex gap-2">
-                <div className="relative flex-1">
-                  <input
-                    type="number"
-                    value={customDiscount}
-                    onChange={(e) => setCustomDiscount(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        const percent = parseInt(customDiscount, 10);
-                        if (!isNaN(percent) && percent >= 1 && percent <= 99) {
-                          applyPercentDiscount(percent);
-                          setShowDiscountModal(false);
-                          setCustomDiscount('');
-                        }
-                      }
-                    }}
-                    placeholder="輸入如 88"
-                    min="1"
-                    max="99"
-                    className="w-full px-4 py-2.5 text-lg border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 dark:bg-gray-800 dark:border-gray-700 dark:text-white"
-                    autoFocus
-                  />
-                  <span className="absolute right-3 top-3 text-gray-500">折</span>
-                </div>
-                <button
-                  onClick={() => {
+        {/* Custom discount input */}
+        <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
+          <label className="block mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">
+            自訂折扣
+          </label>
+          <div className="flex gap-2">
+            <div className="relative flex-1">
+              <input
+                ref={customDiscountInputRef}
+                type="number"
+                value={customDiscount}
+                onChange={(e) => setCustomDiscount(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
                     const percent = parseInt(customDiscount, 10);
                     if (!isNaN(percent) && percent >= 1 && percent <= 99) {
                       applyPercentDiscount(percent);
                       setShowDiscountModal(false);
                       setCustomDiscount('');
                     }
-                  }}
-                  disabled={!customDiscount || parseInt(customDiscount, 10) < 1 || parseInt(customDiscount, 10) > 99}
-                  className="px-4 py-2.5 text-white bg-purple-600 rounded-lg hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  套用
-                </button>
-              </div>
-              <p className="mt-1 text-xs text-gray-500">輸入 1-99 的數字，如 88 表示 88 折</p>
+                  }
+                }}
+                placeholder="輸入如 88"
+                min="1"
+                max="99"
+                className="w-full px-4 py-2.5 text-lg border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 dark:bg-gray-800 dark:border-gray-700 dark:text-white"
+              />
+              <span className="absolute right-3 top-3 text-gray-500">折</span>
             </div>
-
             <button
+              type="button"
               onClick={() => {
-                setShowDiscountModal(false);
-                setCustomDiscount('');
+                const percent = parseInt(customDiscount, 10);
+                if (!isNaN(percent) && percent >= 1 && percent <= 99) {
+                  applyPercentDiscount(percent);
+                  setShowDiscountModal(false);
+                  setCustomDiscount('');
+                }
               }}
-              className="w-full mt-4 px-4 py-2.5 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300"
+              disabled={!customDiscount || parseInt(customDiscount, 10) < 1 || parseInt(customDiscount, 10) > 99}
+              className="px-4 py-2.5 text-white bg-purple-600 rounded-lg hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              取消
+              套用
             </button>
           </div>
+          <p className="mt-1 text-xs text-gray-500">輸入 1-99 的數字，如 88 表示 88 折</p>
         </div>
-      )}
+
+        <button
+          type="button"
+          onClick={() => {
+            setShowDiscountModal(false);
+            setCustomDiscount('');
+          }}
+          className="w-full mt-4 px-4 py-2.5 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300"
+        >
+          取消
+        </button>
+      </Modal>
     </div>
   );
 }
