@@ -26,6 +26,7 @@ import {
   type TransactionStats,
 } from '../db/transactions';
 import { getProductByBarcode } from '../db/products';
+import { useProductStore } from '../stores/productStore';
 import type { Transaction, TransactionItem } from '../types';
 import { formatDate, formatPrice } from '../utils/barcode';
 import { exportTransactionsToCSV } from '../utils/csv';
@@ -90,9 +91,19 @@ export function History() {
     return () => clearTimeout(timer);
   }, [searchInput]);
 
+  // 頁面開著跨過午夜時，讓「今日」等區間跟著換日
+  const [today, setToday] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const now = new Date();
+      setToday((prev) => (prev.toDateString() === now.toDateString() ? prev : now));
+    }, 60_000);
+    return () => clearInterval(timer);
+  }, []);
+
   const dateRange = useMemo(
-    () => getPresetDateRange(preset, customStartDate, customEndDate),
-    [preset, customStartDate, customEndDate]
+    () => getPresetDateRange(preset, customStartDate, customEndDate, today),
+    [preset, customStartDate, customEndDate, today]
   );
 
   const isCustomRangeInvalid = Boolean(
@@ -269,6 +280,7 @@ export function History() {
     const deletedId = deletingId;
     try {
       await deleteTransaction(deletedId);
+      await useProductStore.getState().refresh();
       setShowDeleteConfirm(false);
       setDeletingId(null);
       setSuccess('訂單已刪除');
@@ -395,6 +407,7 @@ export function History() {
         discountAmount,
         discountLabel,
       });
+      await useProductStore.getState().refresh();
 
       setShowEditModal(false);
       setEditingTransaction(null);

@@ -202,7 +202,11 @@ export async function createTransaction(transaction: Transaction): Promise<void>
     await exec({ sql: 'COMMIT' });
   } catch (error) {
     // Rollback on error
-    await exec({ sql: 'ROLLBACK' });
+    try {
+      await exec({ sql: 'ROLLBACK' });
+    } catch (rollbackError) {
+      console.error('Rollback failed:', rollbackError);
+    }
     throw error;
   }
 }
@@ -329,7 +333,11 @@ export async function deleteTransaction(id: string): Promise<void> {
 
     await exec({ sql: 'COMMIT' });
   } catch (error) {
-    await exec({ sql: 'ROLLBACK' });
+    try {
+      await exec({ sql: 'ROLLBACK' });
+    } catch (rollbackError) {
+      console.error('Rollback failed:', rollbackError);
+    }
     throw error;
   }
 }
@@ -409,7 +417,11 @@ export async function updateTransaction(transaction: Transaction): Promise<void>
 
     await exec({ sql: 'COMMIT' });
   } catch (error) {
-    await exec({ sql: 'ROLLBACK' });
+    try {
+      await exec({ sql: 'ROLLBACK' });
+    } catch (rollbackError) {
+      console.error('Rollback failed:', rollbackError);
+    }
     throw error;
   }
 }
