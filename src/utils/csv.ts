@@ -86,9 +86,9 @@ export function exportTransactionsToCSV(
   const link = document.createElement('a');
   const url = URL.createObjectURL(blob);
 
-  // 產生檔名：預設使用今天日期
+  // 產生檔名：預設使用本地今天日期
   const today = new Date();
-  const dateStr = today.toISOString().split('T')[0].replace(/-/g, '');
+  const dateStr = `${today.getFullYear()}${String(today.getMonth() + 1).padStart(2, '0')}${String(today.getDate()).padStart(2, '0')}`;
   const finalFilename = filename || `訂單記錄_${dateStr}.csv`;
 
   link.setAttribute('href', url);
@@ -98,7 +98,7 @@ export function exportTransactionsToCSV(
   link.click();
   document.body.removeChild(link);
 
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 /**

@@ -6,6 +6,7 @@ export interface StatusBannerProps {
   icon?: 'alert-circle' | 'alert-triangle' | 'check';
   dark?: boolean;
   className?: string;
+  testId?: string;
 }
 
 const VARIANT_CLASSES: Record<StatusBannerProps['variant'], string> = {
@@ -32,6 +33,7 @@ export function StatusBanner({
   icon,
   dark = false,
   className = '',
+  testId,
 }: StatusBannerProps) {
   const isError = variant === 'error';
   const role = isError ? 'alert' : 'status';
@@ -66,6 +68,7 @@ export function StatusBanner({
       role={role}
       aria-live={ariaLive}
       aria-atomic="true"
+      data-testid={message ? testId : undefined}
       className={message ? `${baseClassName} ${className}`.trim() : undefined}
     >
       {message && (

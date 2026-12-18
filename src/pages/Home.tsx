@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Package,
@@ -9,6 +9,7 @@ import {
   ShoppingCart,
   Banknote,
   CreditCard,
+  X,
 } from 'lucide-react';
 import { useCartStore } from '../stores/cartStore';
 import { useProductStore } from '../stores/productStore';
@@ -19,17 +20,21 @@ import { ProductCard } from '../components/ProductCard';
 import { BarcodeScanner } from '../components/BarcodeScanner';
 import { Modal } from '../components/Modal';
 import { StatusBanner } from '../components/StatusBanner';
-import type { Transaction, TransactionItem } from '../types';
+import type { ScanFeedback } from '../utils/scanner';
+import type { Product, Transaction, TransactionItem } from '../types';
 import { generateUUID, formatPrice } from '../utils/barcode';
 import { loadTwPayAccount, generateBankTransferQR } from '../utils/twpay';
 
 export function Home() {
   const [searchQuery, setSearchQuery] = useState('');
   const [showScanner, setShowScanner] = useState(false);
+  const [showCartSheet, setShowCartSheet] = useState(false);
 
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
-  const processingBarcodeRef = useRef<string | null>(null);
+  const [scanFeedback, setScanFeedback] = useState<ScanFeedback | null>(null);
+  const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scanFeedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const isSubmittingRef = useRef(false);
 
@@ -59,61 +64,101 @@ export function Home() {
     clearDiscount,
   } = useCartStore();
 
-  // Wrapper for updateQuantity with feedback
-  const handleUpdateQuantity = (productId: string, quantity: number) => {
-    const result = updateQuantity(productId, quantity);
+  const { products, loading, searchProducts } = useProductStore();
+
+  const itemCount = getItemCount();
+  const finalTotal = getFinalTotal();
+
+  // Map of productId -> quantity in cart for O(1) lookup on catalog tiles
+  const cartQuantityMap = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const item of items) {
+      map.set(item.product.id, item.quantity);
+    }
+    return map;
+  }, [items]);
+
+  // Cleanup timers on unmount
+  useEffect(() => {
+    return () => {
+      if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
+      if (scanFeedbackTimerRef.current) clearTimeout(scanFeedbackTimerRef.current);
+    };
+  }, []);
+
+  const showFeedback = (type: 'success' | 'error', message: string, duration = 2000) => {
+    if (feedbackTimerRef.current) {
+      clearTimeout(feedbackTimerRef.current);
+    }
+    if (type === 'success') {
+      setError(null);
+      setSuccess(message);
+    } else {
+      setSuccess(null);
+      setError(message);
+    }
+    feedbackTimerRef.current = setTimeout(() => {
+      setSuccess(null);
+      setError(null);
+    }, duration);
+  };
+
+  const showScannerFeedback = (type: 'success' | 'error', message: string, duration = 2500) => {
+    if (scanFeedbackTimerRef.current) {
+      clearTimeout(scanFeedbackTimerRef.current);
+    }
+    setScanFeedback({ type, message });
+    scanFeedbackTimerRef.current = setTimeout(() => {
+      setScanFeedback(null);
+    }, duration);
+  };
+
+  // Wrapper for adding product from catalog tile
+  const handleAddProductToCart = (product: Product) => {
+    const result = useCartStore.getState().addToCart(product);
     if (result.success) {
-      if (result.limited) {
-        setError(result.message);
-        setTimeout(() => setError(null), 2000);
-      }
-      // Don't show success for normal updates to avoid too many messages
+      showFeedback('success', result.message);
+    } else {
+      showFeedback('error', result.message);
     }
   };
 
-  const { products, loading, searchProducts } = useProductStore();
+  // Wrapper for updateQuantity with feedback
+  const handleUpdateQuantity = (productId: string, quantity: number) => {
+    const result = updateQuantity(productId, quantity);
+    if (result.success && result.limited) {
+      showFeedback('error', result.message);
+    }
+  };
 
-  // Handle search - show all products when no search query
+  // Load all products immediately when search is empty, debounce live filtering when typing
   useEffect(() => {
-    const timeout = setTimeout(() => {
-      if (searchQuery.trim()) {
-        searchProducts(searchQuery);
-      } else {
-        // Load all products when no search query
-        searchProducts('');
-      }
-    }, 300);
-    return () => clearTimeout(timeout);
-  }, [searchQuery]);
-
-  // Handle barcode scan
-  const handleBarcodeScan = async (barcode: string) => {
-    // Prevent duplicate scans within 2 seconds
-    if (processingBarcodeRef.current === barcode) {
+    if (!searchQuery.trim()) {
+      searchProducts('');
       return;
     }
-    processingBarcodeRef.current = barcode;
 
-    // Clear the processing flag after 2 seconds
-    setTimeout(() => {
-      processingBarcodeRef.current = null;
-    }, 2000);
+    const timeout = setTimeout(() => {
+      searchProducts(searchQuery);
+    }, 200);
+    return () => clearTimeout(timeout);
+  }, [searchQuery, searchProducts]);
 
+  // Handle barcode scan (per-barcode cooldown is enforced inside BarcodeScanner)
+  const handleBarcodeScan = async (barcode: string) => {
     const product = await getProductByBarcode(barcode);
     if (product) {
       const result = useCartStore.getState().addToCart(product);
       if (result.success) {
-        setSuccess(result.message);
+        showFeedback('success', result.message);
+        showScannerFeedback('success', result.message);
       } else {
-        setError(result.message);
+        showFeedback('error', result.message);
+        showScannerFeedback('error', result.message);
       }
-      setTimeout(() => {
-        setSuccess(null);
-        setError(null);
-      }, 2000);
     } else {
-      setError('未找到該條碼的商品');
-      setTimeout(() => setError(null), 3000);
+      showFeedback('error', '未找到該條碼的商品', 3000);
+      showScannerFeedback('error', `未找到條碼 ${barcode} 的商品`, 3000);
     }
   };
 
@@ -144,14 +189,17 @@ export function Home() {
       };
 
       await createTransaction(transaction);
-      await useProductStore.getState().refresh();
       clearCart();
+      await useProductStore.getState().refresh();
       setShowDiscountModal(false);
+      setShowCartSheet(false);
       setCustomDiscount('');
-      setSuccess('交易完成！');
-      setTimeout(() => setSuccess(null), 3000);
+      showFeedback('success', '交易完成！', 3000);
       return true;
     } catch (err) {
+      // 錯誤留在付款視窗內直到重試或關閉，不自動消失
+      if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
+      setSuccess(null);
       setError('交易失敗，請重試');
       console.error(err);
       return false;
@@ -201,8 +249,7 @@ export function Home() {
     const total = Math.round(getFinalTotal() / 100);
 
     if (isNaN(received) || received < total) {
-      setError('收款金額不足');
-      setTimeout(() => setError(null), 2000);
+      showFeedback('error', '收款金額不足');
       return;
     }
 
@@ -220,36 +267,117 @@ export function Home() {
     return Math.max(0, received - total);
   };
 
+  // Shared cart summary & payment controls for both desktop column and mobile slide-up sheet
+  const renderCartSummary = () => (
+    <div className="p-4 bg-white border border-gray-200 rounded-xl shadow-sm dark:bg-gray-800 dark:border-gray-700">
+      {/* Original total */}
+      <div className="flex items-center justify-between mb-2">
+        <span className="text-base font-medium text-gray-700 dark:text-gray-300">
+          小計
+        </span>
+        <span className={`text-xl ${discount ? 'text-gray-500 line-through' : 'text-blue-600 font-bold'}`}>
+          ${formatPrice(getTotal())}
+        </span>
+      </div>
+
+      {/* Discount info */}
+      {discount && (
+        <div className="flex items-center justify-between mb-2 text-green-600">
+          <span className="text-sm">{discount.label}</span>
+          <span className="text-sm font-medium">-${formatPrice(discount.amount)}</span>
+        </div>
+      )}
+
+      {/* Final total */}
+      {discount && (
+        <div className="flex items-center justify-between mb-3 pt-2 border-t border-gray-200 dark:border-gray-700">
+          <span className="text-base font-medium text-gray-900 dark:text-white">
+            應收
+          </span>
+          <span className="text-2xl font-bold text-blue-600">
+            ${formatPrice(finalTotal)}
+          </span>
+        </div>
+      )}
+
+      {/* Quick discount buttons */}
+      <div className="flex flex-wrap gap-2 mb-3">
+        {!discount ? (
+          <button
+            type="button"
+            onClick={() => setShowDiscountModal(true)}
+            className="px-3 py-1.5 text-sm bg-purple-100 text-purple-700 rounded-lg hover:bg-purple-200 dark:bg-purple-900/30 dark:text-purple-400"
+          >
+            本單折扣
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={clearDiscount}
+            className="px-3 py-1.5 text-sm bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300"
+          >
+            清除折扣
+          </button>
+        )}
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        <button
+          type="button"
+          onClick={() => {
+            setError(null);
+            setShowCashModal(true);
+          }}
+          className="flex items-center justify-center gap-2 py-3 text-base font-semibold text-white bg-green-600 rounded-xl hover:bg-green-700 active:scale-95 transition-all"
+        >
+          <Banknote className="w-5 h-5" />
+          現金交易
+        </button>
+        <button
+          type="button"
+          onClick={handleOnlinePayment}
+          className="flex items-center justify-center gap-2 py-3 text-base font-semibold text-white bg-blue-600 rounded-xl hover:bg-blue-700 active:scale-95 transition-all"
+        >
+          <CreditCard className="w-5 h-5" />
+          線上支付
+        </button>
+      </div>
+    </div>
+  );
+
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       {/* Header */}
-      <header className="sticky top-0 z-10 bg-white border-b border-gray-200 shadow-sm dark:bg-gray-800 dark:border-gray-700">
-        <div className="flex items-center justify-between px-4 py-3 max-w-4xl mx-auto">
+      <header className="sticky top-0 z-20 bg-white border-b border-gray-200 shadow-sm dark:bg-gray-800 dark:border-gray-700">
+        <div className="flex items-center justify-between px-4 py-3 max-w-5xl mx-auto">
           <div className="flex items-center gap-2">
             <ShoppingCart className="w-6 h-6 text-blue-600" />
             <h1 className="text-xl font-bold text-gray-900 dark:text-white">
               銷售開單
             </h1>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1 sm:gap-2">
             <Link
               to="/products"
-              className="p-2 text-gray-600 hover:bg-gray-100 rounded-full dark:text-gray-400 dark:hover:bg-gray-700"
+              className="p-2.5 text-gray-600 hover:bg-gray-100 rounded-xl dark:text-gray-400 dark:hover:bg-gray-700"
               title="商品管理"
+              aria-label="商品管理"
             >
               <Package className="w-5 h-5" />
             </Link>
             <Link
               to="/history"
-              className="p-2 text-gray-600 hover:bg-gray-100 rounded-full dark:text-gray-400 dark:hover:bg-gray-700"
+              className="p-2.5 text-gray-600 hover:bg-gray-100 rounded-xl dark:text-gray-400 dark:hover:bg-gray-700"
               title="交易記錄"
+              aria-label="交易記錄"
             >
               <History className="w-5 h-5" />
             </Link>
             <Link
               to="/settings"
-              className="p-2 text-gray-600 hover:bg-gray-100 rounded-full dark:text-gray-400 dark:hover:bg-gray-700"
+              className="p-2.5 text-gray-600 hover:bg-gray-100 rounded-xl dark:text-gray-400 dark:hover:bg-gray-700"
               title="設定"
+              aria-label="設定"
             >
               <Settings className="w-5 h-5" />
             </Link>
@@ -257,93 +385,114 @@ export function Home() {
         </div>
       </header>
 
-      <main className="px-4 py-4 max-w-4xl mx-auto">
-        {/* Alerts */}
+      {/* Floating feedback toast (persistent live regions; avoids shifting the catalog grid on tap) */}
+      <div className="fixed top-16 left-1/2 -translate-x-1/2 z-30 w-[calc(100%-2rem)] max-w-md pointer-events-none space-y-2">
         <StatusBanner
           variant="error"
           message={!showCashModal && !showOnlineModal ? error : null}
-          className="mb-4"
+          className="text-sm font-medium border border-red-200 rounded-xl shadow-md backdrop-blur-xs dark:border-red-800"
         />
         <StatusBanner
           variant="success"
           message={success}
-          className="mb-4"
+          className="text-sm font-medium border border-green-200 rounded-xl shadow-md backdrop-blur-xs dark:border-green-800"
         />
+      </div>
 
-        {/* Search bar */}
-        <div className="flex gap-2 mb-4">
+      <main className="px-4 py-4 pb-28 lg:pb-6 max-w-5xl mx-auto">
+        {/* Search & Scan bar */}
+        <div className="flex items-center gap-2 mb-4">
           <div className="relative flex-grow">
-            <Search className="absolute left-3 top-2.5 w-5 h-5 text-gray-400" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
             <input
               type="text"
               placeholder="搜尋商品名稱..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full px-4 py-2 pl-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-800 dark:border-gray-700 dark:text-white"
+              className="w-full h-11 px-4 pl-10 pr-9 bg-white border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-800 dark:border-gray-700 dark:text-white shadow-sm"
             />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="清除搜尋"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            )}
           </div>
           <button
-            onClick={() => setShowScanner(true)}
-            className="flex items-center gap-1 px-4 py-2 text-white bg-blue-600 rounded-lg hover:bg-blue-700"
+            type="button"
+            onClick={() => {
+              setScanFeedback(null);
+              setShowScanner(true);
+            }}
+            className="h-11 px-3.5 flex items-center justify-center gap-1.5 text-white bg-blue-600 rounded-xl hover:bg-blue-700 active:scale-95 transition-all shadow-sm shrink-0 font-medium touch-manipulation"
           >
             <Camera className="w-5 h-5" />
-            <span className="hidden sm:inline">掃描</span>
+            <span>掃描</span>
           </button>
         </div>
 
-        {/* Two column layout */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {/* Left column - Product search results */}
-          <div className="space-y-3">
-            <h2 className="font-semibold text-gray-900 dark:text-white">
-              {searchQuery ? `搜尋結果 (${products.length})` : '點擊掃描或搜尋新增商品'}
-            </h2>
+        {/* Responsive layout: single catalog column on mobile/tablet, two-column split on lg+ */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* Left column - Tap-to-add catalog grid */}
+          <div className="lg:col-span-7 space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-gray-700 dark:text-gray-300">
+                {searchQuery.trim()
+                  ? `搜尋結果 (${products.length})`
+                  : `全部商品 (${products.length})`}
+              </h2>
+            </div>
 
             {loading ? (
-              <div className="py-8 text-center text-gray-500">載入中...</div>
-            ) : searchQuery ? (
-              products.length === 0 ? (
-                <div className="py-8 text-center text-gray-500">
+              <div className="py-12 text-center text-gray-500">載入中...</div>
+            ) : products.length === 0 ? (
+              searchQuery.trim() ? (
+                <div className="py-12 text-center text-gray-500 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700">
                   未找到匹配的商品
                 </div>
               ) : (
-                <div className="space-y-3 max-h-[60vh] overflow-y-auto">
-                  {products.map((product) => (
-                    <ProductCard
-                      key={product.id}
-                      product={product}
-                      onAddToCart={() => {
-                        const result = useCartStore.getState().addToCart(product);
-                        if (result.success) {
-                          setSuccess(result.message);
-                        } else {
-                          setError(result.message);
-                        }
-                        setTimeout(() => {
-                          setSuccess(null);
-                          setError(null);
-                        }, 2000);
-                      }}
-                    />
-                  ))}
+                <div className="py-12 text-center text-gray-500 bg-white dark:bg-gray-800 rounded-xl border border-dashed border-gray-300 dark:border-gray-700">
+                  <Package className="w-12 h-12 mx-auto mb-3 text-gray-400" />
+                  <p className="mb-3">尚無商品資料</p>
+                  <Link
+                    to="/products/new"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700"
+                  >
+                    新增商品
+                  </Link>
                 </div>
               )
             ) : (
-              <div className="py-12 text-center text-gray-400">
-                <Package className="w-16 h-16 mx-auto mb-4 opacity-50" />
-                <p>掃描條碼或搜尋商品名稱<br/>新增到購物車</p>
+              <div
+                data-testid="catalog-grid"
+                className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3 gap-3 pt-1"
+              >
+                {products.map((product) => (
+                  <ProductCard
+                    key={product.id}
+                    product={product}
+                    variant="grid"
+                    cartQuantity={cartQuantityMap.get(product.id) ?? 0}
+                    onAddToCart={() => handleAddProductToCart(product)}
+                  />
+                ))}
               </div>
             )}
           </div>
 
-          {/* Right column - Cart */}
-          <div className="space-y-3">
+          {/* Right column - Desktop Cart (hidden below lg, shown in sticky bar + sheet on mobile) */}
+          <div className="hidden lg:block lg:col-span-5 space-y-3 lg:sticky lg:top-20">
             <div className="flex items-center justify-between">
               <h2 className="font-semibold text-gray-900 dark:text-white">
-                購物車 ({getItemCount()})
+                購物車 ({itemCount})
               </h2>
               {items.length > 0 && (
                 <button
+                  type="button"
                   onClick={() => clearCart()}
                   className="text-sm text-red-600 hover:text-red-700"
                 >
@@ -353,7 +502,7 @@ export function Home() {
             </div>
 
             {items.length === 0 ? (
-              <div className="py-12 text-center text-gray-400 border-2 border-dashed border-gray-200 rounded-lg dark:border-gray-700">
+              <div className="py-12 text-center text-gray-400 border-2 border-dashed border-gray-200 rounded-xl dark:border-gray-700">
                 <ShoppingCart className="w-12 h-12 mx-auto mb-2 opacity-50" />
                 <p>購物車是空的</p>
               </div>
@@ -370,88 +519,122 @@ export function Home() {
                   ))}
                 </div>
 
-                {/* Cart total */}
-                <div className="p-4 bg-white border border-gray-200 rounded-lg shadow-sm dark:bg-gray-800 dark:border-gray-700">
-                  {/* Original total */}
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-lg font-medium text-gray-700 dark:text-gray-300">
-                      小計
-                    </span>
-                    <span className={`text-xl ${discount ? 'text-gray-500 line-through' : 'text-blue-600 font-bold'}`}>
-                      ${formatPrice(getTotal())}
-                    </span>
-                  </div>
-
-                  {/* Discount info */}
-                  {discount && (
-                    <div className="flex items-center justify-between mb-2 text-green-600">
-                      <span className="text-sm">{discount.label}</span>
-                      <span className="text-sm font-medium">-${formatPrice(discount.amount)}</span>
-                    </div>
-                  )}
-
-                  {/* Final total */}
-                  {discount && (
-                    <div className="flex items-center justify-between mb-4 pt-2 border-t border-gray-200 dark:border-gray-700">
-                      <span className="text-lg font-medium text-gray-900 dark:text-white">
-                        應收
-                      </span>
-                      <span className="text-2xl font-bold text-blue-600">
-                        ${formatPrice(getFinalTotal())}
-                      </span>
-                    </div>
-                  )}
-
-                  {/* Quick discount buttons */}
-                  <div className="flex flex-wrap gap-2 mb-3">
-                    {!discount ? (
-                      <button
-                        onClick={() => setShowDiscountModal(true)}
-                        className="px-3 py-1.5 text-sm bg-purple-100 text-purple-700 rounded-lg hover:bg-purple-200 dark:bg-purple-900/30 dark:text-purple-400"
-                      >
-                        本單折扣
-                      </button>
-                    ) : (
-                      <button
-                        onClick={clearDiscount}
-                        className="px-3 py-1.5 text-sm bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300"
-                      >
-                        清除折扣
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <button
-                      onClick={() => {
-                        setError(null);
-                        setShowCashModal(true);
-                      }}
-                      className="flex items-center justify-center gap-2 py-3 text-lg font-semibold text-white bg-green-600 rounded-lg hover:bg-green-700"
-                    >
-                      <Banknote className="w-5 h-5" />
-                      現金交易
-                    </button>
-                    <button
-                      onClick={handleOnlinePayment}
-                      className="flex items-center justify-center gap-2 py-3 text-lg font-semibold text-white bg-blue-600 rounded-lg hover:bg-blue-700"
-                    >
-                      <CreditCard className="w-5 h-5" />
-                      線上支付
-                    </button>
-                  </div>
-                </div>
+                {renderCartSummary()}
               </>
             )}
           </div>
         </div>
       </main>
 
+      {/* Sticky Bottom Cart Bar (mobile & tablet below lg) */}
+      <div
+        data-testid="mobile-cart-bar"
+        className="fixed bottom-0 left-0 right-0 z-30 lg:hidden bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 shadow-[0_-4px_12px_rgba(15,23,42,0.06)] px-4 py-3 pb-safe flex items-center justify-between gap-3"
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="relative w-11 h-11 rounded-xl bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
+            <ShoppingCart className="w-5 h-5" />
+            <span
+              data-testid="mobile-cart-count"
+              className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center"
+            >
+              {itemCount}
+            </span>
+          </div>
+          <div className="flex flex-col min-w-0">
+            <span className="text-xs text-gray-500 dark:text-gray-400">合計金額</span>
+            <span
+              data-testid="mobile-cart-total"
+              className="text-xl font-bold text-gray-900 dark:text-white leading-tight truncate"
+            >
+              ${formatPrice(finalTotal)}
+            </span>
+          </div>
+        </div>
+        <button
+          type="button"
+          data-testid="open-cart-sheet-btn"
+          onClick={() => setShowCartSheet(true)}
+          className="h-12 px-6 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-semibold shadow-sm transition-all flex items-center justify-center shrink-0 touch-manipulation"
+        >
+          查看購物車
+        </button>
+      </div>
+
+      {/* Mobile Slide-Up Cart Sheet (below lg) */}
+      {showCartSheet && (
+        <div
+          data-testid="mobile-cart-sheet"
+          className="fixed inset-0 z-40 lg:hidden"
+        >
+          <div
+            className="absolute inset-0 bg-black/40 backdrop-blur-[1px]"
+            onClick={() => setShowCartSheet(false)}
+          />
+          <div className="absolute bottom-0 left-0 right-0 bg-gray-50 dark:bg-gray-900 rounded-t-2xl shadow-xl p-4 pb-safe max-h-[85vh] flex flex-col">
+            <div className="flex items-center justify-between pb-3 border-b border-gray-200 dark:border-gray-700">
+              <div className="flex items-center gap-3">
+                <h3 className="text-lg font-bold text-gray-900 dark:text-white">
+                  購物車明細 ({itemCount})
+                </h3>
+                {items.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => clearCart()}
+                    className="text-sm text-red-600 hover:text-red-700"
+                  >
+                    清空
+                  </button>
+                )}
+              </div>
+              <button
+                type="button"
+                aria-label="關閉購物車"
+                onClick={() => setShowCartSheet(false)}
+                className="w-10 h-10 rounded-xl flex items-center justify-center text-gray-500 hover:bg-gray-200 dark:text-gray-400 dark:hover:bg-gray-800"
+              >
+                <X className="w-5 h-5" aria-hidden="true" />
+              </button>
+            </div>
+
+            {items.length === 0 ? (
+              <div className="py-12 text-center text-gray-400">
+                <ShoppingCart className="w-12 h-12 mx-auto mb-2 opacity-50" />
+                <p>購物車是空的</p>
+              </div>
+            ) : (
+              <>
+                <div className="flex-1 overflow-y-auto space-y-2 py-3">
+                  {items.map((item) => (
+                    <CartItem
+                      key={item.product.id}
+                      item={item}
+                      onUpdateQuantity={handleUpdateQuantity}
+                      onRemove={removeFromCart}
+                    />
+                  ))}
+                </div>
+
+                <div className="pt-2">
+                  {renderCartSummary()}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Barcode Scanner Modal */}
       {showScanner && (
         <BarcodeScanner
+          continuous
           onScan={handleBarcodeScan}
-          onClose={() => setShowScanner(false)}
+          onClose={() => {
+            setShowScanner(false);
+            setScanFeedback(null);
+          }}
+          lastScanFeedback={scanFeedback}
+          cartItemCount={itemCount}
         />
       )}
 

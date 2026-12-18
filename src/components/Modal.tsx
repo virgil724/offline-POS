@@ -24,6 +24,8 @@ export interface ModalProps {
   maxWidthClassName?: string;
   variant?: 'default' | 'dark';
   contentClassName?: string;
+  headerActions?: ReactNode;
+  testId?: string;
   children: ReactNode;
 }
 
@@ -40,6 +42,8 @@ export function Modal({
   maxWidthClassName = 'max-w-md',
   variant = 'default',
   contentClassName = '',
+  headerActions,
+  testId,
   children,
 }: ModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -133,6 +137,7 @@ export function Modal({
   return (
     <dialog
       ref={dialogRef}
+      data-testid={testId}
       role={role === 'alertdialog' ? 'alertdialog' : undefined}
       aria-labelledby={titleId}
       aria-describedby={ariaDescribedBy}
@@ -162,20 +167,25 @@ export function Modal({
           >
             {title}
           </h2>
-          {showCloseButton && (
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={closeDisabled}
-              aria-label={closeLabel}
-              className={
-                isDark
-                  ? 'p-2 text-white rounded-full hover:bg-white/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed'
-                  : 'p-1 text-gray-500 hover:text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed dark:text-gray-400 dark:hover:text-gray-200'
-              }
-            >
-              <X className="w-6 h-6" aria-hidden="true" />
-            </button>
+          {(headerActions || showCloseButton) && (
+            <div className="flex items-center gap-2">
+              {headerActions}
+              {showCloseButton && (
+                <button
+                  type="button"
+                  onClick={onClose}
+                  disabled={closeDisabled}
+                  aria-label={closeLabel}
+                  className={
+                    isDark
+                      ? 'p-2 text-white rounded-full hover:bg-white/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed'
+                      : 'p-1 text-gray-500 hover:text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed dark:text-gray-400 dark:hover:text-gray-200'
+                  }
+                >
+                  <X className="w-6 h-6" aria-hidden="true" />
+                </button>
+              )}
+            </div>
           )}
         </div>
 
